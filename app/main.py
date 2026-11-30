@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -112,6 +112,7 @@ async def dashboard(request: Request, days: int = DEFAULT_WINDOW_DAYS):
     items = filter_dismissed(items, dismissed)
     overdue_count = sum(1 for i in items if i["status"] in ("overdue", "flag"))
     soon_count = sum(1 for i in items if i["status"] in ("today", "upcoming"))
+    boxes = group_notifications(items)
     return templates.TemplateResponse(
         "dashboard.html",
         {
@@ -119,7 +120,8 @@ async def dashboard(request: Request, days: int = DEFAULT_WINDOW_DAYS):
             "employee_count": len(employees),
             "overdue_count": overdue_count,
             "soon_count": soon_count,
-            "boxes": group_notifications(items),
+            "boxes": boxes,
+            "all_caught_up": all(not box["rows"] for box in boxes),
             "window_days": days,
             "password_on": password_required(),
             "app_name": APP_NAME,
@@ -138,6 +140,7 @@ async def notifications_redirect(days: int | None = None):
 
 @app.post("/reminders/dismiss")
 async def reminders_dismiss(
+    request: Request,
     event_key: str = Form(...),
     employee_id: int = Form(...),
     kind: str = Form(...),
@@ -146,4 +149,8 @@ async def reminders_dismiss(
 ):
     with db_session() as conn:
         dismiss_reminder(conn, event_key, employee_id, kind, event_date)
+    # Fetch from the dashboard script asks for JSON and animates in place.
+    # A normal form POST still redirects so the page works with JavaScript off.
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"ok": True})
     return RedirectResponse(next, status_code=303)

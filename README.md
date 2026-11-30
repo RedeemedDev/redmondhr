@@ -30,7 +30,7 @@ Shown on the Dashboard as separate boxes. Look-ahead is `/?days=` (1 to 365, def
 - Raises: yearly anniversary of the company start date. Team Leads use their promotion date from wage history instead. A Team Lead with no promotion date is flagged.
 - Milestones: every 5 years at the company (5, 10, 15, ...), including Team Leads. Team Leads also get a New TL Bracket at 5 and 10 years from the promotion date.
 
-Birthdays, raises, and milestones stay overdue for 60 days after the date unless cleared, then the next occurrence is used. License and health card expiries stay listed until cleared. Dismissed reminders can be Cleared from the dashboard, and the look-ahead is kept. `/notifications` redirects to the dashboard and preserves `days`.
+Birthdays, raises, and milestones stay overdue for 60 days after the date unless cleared, then the next occurrence is used. License and health card expiries stay listed until cleared. Dismissed reminders can be Cleared from the dashboard, and the look-ahead is kept. Clearing plays a short local animation, a quiet ding (with a mute button), and a larger burst when a box empties. When every box is empty the dashboard says nothing is overdue. `/notifications` redirects to the dashboard and preserves `days`.
 
 ### Employees list sorting
 Click column headers to sort (▴ ascending / ▾ descending). Search (`q`) is preserved when toggling.
@@ -289,7 +289,7 @@ Do **not** commit `.venv/`, `data/`, or real passwords.
 python -m unittest discover -s tests
 ```
 
-Covers Team Lead raise dates, a missing promotion date, the 60 day lookback, 5 year milestones, and the 6 month cutoff for orientation and probation.
+Covers Team Lead raise dates, a missing promotion date, the 60 day lookback, 5 year milestones, the 6 month cutoff for orientation and probation, and that Clear still saves when the page asks for JSON.
 
 ---
 
@@ -297,5 +297,5 @@ Covers Team Lead raise dates, a missing promotion date, the 60 day lookback, 5 y
 
 - Python **FastAPI**
 - **SQLite** (local)
-- **Jinja2** templates + light **HTMX**
+- **Jinja2** templates and a small local script for the dashboard (no CDN)
 - Local `./data` for database and uploads
