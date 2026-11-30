@@ -302,6 +302,34 @@ def list_wage_history(employee_id: int) -> list[dict]:
         return rows_to_list(rows)
 
 
+def list_wage_history_map(employee_ids: list[int] | None = None) -> dict[int, list[dict]]:
+    """Wage and promotion rows grouped by employee id."""
+    if employee_ids is not None and len(employee_ids) == 0:
+        return {}
+    with db_session() as conn:
+        if employee_ids is None:
+            rows = conn.execute(
+                """
+                SELECT * FROM wage_history
+                ORDER BY effective_date ASC, id ASC
+                """
+            ).fetchall()
+        else:
+            marks = ",".join("?" for _ in employee_ids)
+            rows = conn.execute(
+                f"""
+                SELECT * FROM wage_history
+                WHERE employee_id IN ({marks})
+                ORDER BY effective_date ASC, id ASC
+                """,
+                tuple(employee_ids),
+            ).fetchall()
+    grouped: dict[int, list[dict]] = {}
+    for row in rows_to_list(rows):
+        grouped.setdefault(row["employee_id"], []).append(row)
+    return grouped
+
+
 def ensure_wage_history_backfill(employee_id: int) -> None:
     """If employee has a wage but no history rows, seed one."""
     emp = get_employee(employee_id)

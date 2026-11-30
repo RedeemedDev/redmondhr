@@ -1,10 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Reports — RedmondHR{% endblock %}
+{% block title %}Reports - RedmondHR{% endblock %}
+{% macro when_badge(item) %}
+  {% if item.status == 'flag' %}
+    <span class="badge badge-overdue">Missing date</span>
+  {% elif item.status == 'today' %}
+    <span class="badge badge-today">Today</span>
+  {% elif item.status == 'overdue' %}
+    <span class="badge badge-overdue">{{ item.days|abs }}d overdue</span>
+  {% else %}
+    <span class="badge badge-upcoming">in {{ item.days }}d</span>
+  {% endif %}
+{% endmacro %}
 {% block content %}
 <h1>Reports</h1>
 <p class="lead">
-  Upcoming birthdays and work anniversaries (default {{ window_days }} days).
-  Anniversaries use <strong>company start date</strong>.
+  Birthdays, yearly raises, and tenure milestones (look-ahead {{ window_days }} days).
+  Raises use the company start date, or the Team Lead promotion date for Team Leads.
+  Milestones are every 5 years at the company, plus a New TL Bracket at 5 and 10 years.
 </p>
 
 <form class="card" method="get" action="/reports" style="display:flex;gap:0.5rem;align-items:end;flex-wrap:wrap;">
@@ -13,26 +25,24 @@
     <input type="number" id="days" name="days" min="1" max="365" value="{{ window_days }}">
   </div>
   <button class="btn btn-secondary" type="submit">Update</button>
-  <a class="btn btn-secondary" href="/reports/export.csv?days={{ window_days }}&kind=all">Export CSV (both)</a>
+  <a class="btn btn-secondary" href="/reports/export.csv?days={{ window_days }}&kind=all">Export CSV (all)</a>
   <a class="btn btn-secondary" href="/reports/export.csv?days={{ window_days }}&kind=birthdays">Birthdays CSV</a>
-  <a class="btn btn-secondary" href="/reports/export.csv?days={{ window_days }}&kind=anniversaries">Anniversaries CSV</a>
+  <a class="btn btn-secondary" href="/reports/export.csv?days={{ window_days }}&kind=raises">Raises CSV</a>
+  <a class="btn btn-secondary" href="/reports/export.csv?days={{ window_days }}&kind=milestones">Milestones CSV</a>
 </form>
 
 <div class="card">
-  <h2>Upcoming birthdays</h2>
+  <h2>Birthdays</h2>
   {% if birthdays %}
   <table>
-    <thead><tr><th>Employee</th><th>Next birthday</th><th>When</th></tr></thead>
+    <thead><tr><th>Employee</th><th>Birthday</th><th>Detail</th><th>When</th></tr></thead>
     <tbody>
     {% for i in birthdays %}
       <tr>
         <td><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></td>
         <td>{{ i.event_date }}</td>
-        <td>
-          {% if i.status == 'today' %}<span class="badge badge-today">Today</span>
-          {% elif i.status == 'overdue' %}<span class="badge badge-overdue">{{ i.days }}d</span>
-          {% else %}<span class="badge badge-upcoming">in {{ i.days }}d</span>{% endif %}
-        </td>
+        <td>{{ i.detail or "" }}</td>
+        <td>{{ when_badge(i) }}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -43,28 +53,46 @@
 </div>
 
 <div class="card">
-  <h2>Upcoming anniversaries</h2>
-  <p class="hint">Based on company start date.</p>
-  {% if anniversaries %}
+  <h2>Raises</h2>
+  <p class="hint">Team Leads use their promotion date. Everyone else uses the company start date.</p>
+  {% if raises %}
   <table>
-    <thead><tr><th>Employee</th><th>Next anniversary</th><th>Milestone</th><th>When</th></tr></thead>
+    <thead><tr><th>Employee</th><th>Date</th><th>Detail</th><th>When</th></tr></thead>
     <tbody>
-    {% for i in anniversaries %}
+    {% for i in raises %}
       <tr>
         <td><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></td>
-        <td>{{ i.event_date }}</td>
-        <td>{{ i.detail or '—' }}</td>
-        <td>
-          {% if i.status == 'today' %}<span class="badge badge-today">Today</span>
-          {% elif i.status == 'overdue' %}<span class="badge badge-overdue">{{ i.days }}d</span>
-          {% else %}<span class="badge badge-upcoming">in {{ i.days }}d</span>{% endif %}
-        </td>
+        <td>{% if i.event_date %}{{ i.event_date }}{% else %}Not recorded{% endif %}</td>
+        <td>{{ i.detail or i.label }}</td>
+        <td>{{ when_badge(i) }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p class="muted">No anniversaries in this window.</p>
+  <p class="muted">No raises in this window.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Milestones</h2>
+  <p class="hint">Every 5 years at the company. Team Leads also reach a New TL Bracket at 5 and 10 years.</p>
+  {% if milestones %}
+  <table>
+    <thead><tr><th>Employee</th><th>Date</th><th>Milestone</th><th>When</th></tr></thead>
+    <tbody>
+    {% for i in milestones %}
+      <tr>
+        <td><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></td>
+        <td>{{ i.event_date }}</td>
+        <td>{{ i.label }}{% if i.detail %} ({{ i.detail }}){% endif %}</td>
+        <td>{{ when_badge(i) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No milestones in this window.</p>
   {% endif %}
 </div>
 {% endblock %}

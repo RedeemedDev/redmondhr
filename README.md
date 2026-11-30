@@ -20,15 +20,17 @@ RedmondHR helps a manager keep employee records, expiry reminders, roles/special
 - Uploads: past reviews and disciplinary documents (files on disk; metadata in SQLite)
 
 ### Notifications (default 30-day window)
-Shown on the Dashboard. Look-ahead is `/?days=` (1 to 365, default 30). Upcoming **and** overdue:
+Shown on the Dashboard as separate boxes. Look-ahead is `/?days=` (1 to 365, default 30).
+
 - Driver's license expiry
 - Health card expiry
-- Birthday (shows turning age)
-- Work anniversary (**uses hire / start date**)
-- Follow-Up Orientation (**hire / start date + 21 days**)
-- Probation Over (**hire / start date + 3 calendar months**)
+- Follow-Up Orientation (company start within the last 6 months; due at start + 21 days)
+- Probation Over (company start within the last 6 months; due at start + 3 months)
+- Birthdays (shows turning age)
+- Raises: yearly anniversary of the company start date. Team Leads use their promotion date from wage history instead. A Team Lead with no promotion date is flagged.
+- Milestones: every 5 years at the company (5, 10, 15, ...), including Team Leads. Team Leads also get a New TL Bracket at 5 and 10 years from the promotion date.
 
-Dismissed reminders can be Cleared from the dashboard, and the look-ahead is kept. `/notifications` redirects to the dashboard and preserves `days`.
+Birthdays, raises, and milestones stay overdue for 60 days after the date unless cleared, then the next occurrence is used. License and health card expiries stay listed until cleared. Dismissed reminders can be Cleared from the dashboard, and the look-ahead is kept. `/notifications` redirects to the dashboard and preserves `days`.
 
 ### Employees list sorting
 Click column headers to sort (▴ ascending / ▾ descending). Search (`q`) is preserved when toggling.
@@ -37,9 +39,10 @@ Click column headers to sort (▴ ascending / ▾ descending). Search (`q`) is p
 - Second click on the same header reverses; clicking a different header starts that column ascending
 
 ### Reports
-- Upcoming birthdays
-- Upcoming anniversaries (hire / start date)
-- CSV export for birthdays, anniversaries, or both
+- Birthdays
+- Yearly raises (start date, or Team Lead promotion date)
+- Tenure milestones (5-year company marks, and New TL Bracket at 5 and 10 years)
+- CSV export for birthdays, raises, milestones, or all three (`kind=anniversaries` still exports raises)
 
 ---
 
@@ -277,6 +280,16 @@ Do **not** commit `.venv/`, `data/`, or real passwords.
 
 - **Multi-manager:** Today this is a single optional shared password for local use. A future path could add real user accounts, roles, and audit logs while keeping the same SQLite/local-first model (or migrating the DB to a shared host if the team outgrows one machine).
 - **Cloud storage:** Continue using company cloud storage for large shared documents and org-wide information. RedmondHR is the manager toolkit for employee HR fields, reminders, and attached review/disciplinary files.
+
+---
+
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+Covers Team Lead raise dates, a missing promotion date, the 60 day lookback, 5 year milestones, and the 6 month cutoff for orientation and probation.
 
 ---
 

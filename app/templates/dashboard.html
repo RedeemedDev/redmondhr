@@ -1,9 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — RedmondHR{% endblock %}
+{% block title %}Dashboard - RedmondHR{% endblock %}
+{% macro status_badge(item) %}
+  {% if item.status == 'flag' %}
+    <span class="badge badge-overdue">Missing date</span>
+  {% elif item.status == 'overdue' %}
+    <span class="badge badge-overdue">{{ item.days|abs }}d overdue</span>
+  {% elif item.status == 'today' %}
+    <span class="badge badge-today">Today</span>
+  {% else %}
+    <span class="badge badge-upcoming">in {{ item.days }}d</span>
+  {% endif %}
+{% endmacro %}
+{% macro clear_form(item, window_days) %}
+  <form method="post" action="/reminders/dismiss" style="margin:0">
+    <input type="hidden" name="event_key" value="{{ item.event_key }}">
+    <input type="hidden" name="employee_id" value="{{ item.employee_id }}">
+    <input type="hidden" name="kind" value="{{ item.kind }}">
+    <input type="hidden" name="event_date" value="{{ item.event_date }}">
+    <input type="hidden" name="next" value="/?days={{ window_days }}">
+    <button type="submit" class="btn btn-secondary">Clear</button>
+  </form>
+{% endmacro %}
 {% block content %}
 <h1>Dashboard</h1>
 <p class="lead">Manager-only HR toolkit for {{ company_name }}. Records live locally; company-wide docs can stay in cloud storage.</p>
-<p class="muted">Reminders include driver's license expiry, health card expiry, birthday, anniversary, follow-up orientation, and probation over.</p>
+<p class="muted">Separate boxes for driver's license expiry, health card expiry, follow-up orientation, probation over, birthdays, raises, and milestones. Birthdays, raises, and milestones stay overdue for 60 days after the date. Orientation and probation cover hires from the last 6 months.</p>
 
 <form class="card look-ahead" method="get" action="/">
   <div class="field">
@@ -19,11 +40,11 @@
     <div class="l">Employees</div>
   </div>
   <div class="stat">
-    <div class="n">{{ overdue|length }}</div>
+    <div class="n">{{ overdue_count }}</div>
     <div class="l">Overdue items</div>
   </div>
   <div class="stat">
-    <div class="n">{{ soon|length }}</div>
+    <div class="n">{{ soon_count }}</div>
     <div class="l">Upcoming (next {{ window_days }} days)</div>
   </div>
 </div>
@@ -33,71 +54,29 @@
   <a class="btn btn-secondary" href="/reports">Reports</a>
 </div>
 
-{% if overdue %}
+{% for box in boxes %}
 <div class="card">
-  <h2>Overdue ({{ overdue|length }})</h2>
-  <table>
-    <thead><tr><th>Employee</th><th>Item</th><th>Date</th><th>Status</th><th></th></tr></thead>
-    <tbody>
-    {% for i in overdue %}
-      <tr>
-        <td><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></td>
-        <td>{{ i.label }}{% if i.detail %} <span class="muted">({{ i.detail }})</span>{% endif %}</td>
-        <td>{{ i.event_date }}</td>
-        <td><span class="badge badge-overdue">{{ i.days }}d overdue</span></td>
-        <td>
-          <form method="post" action="/reminders/dismiss" style="margin:0">
-            <input type="hidden" name="event_key" value="{{ i.event_key }}">
-            <input type="hidden" name="employee_id" value="{{ i.employee_id }}">
-            <input type="hidden" name="kind" value="{{ i.kind }}">
-            <input type="hidden" name="event_date" value="{{ i.event_date }}">
-            <input type="hidden" name="next" value="/?days={{ window_days }}">
-            <button type="submit" class="btn btn-secondary">Clear</button>
-          </form>
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endif %}
-
-<div class="card">
-  <h2>Coming up (next {{ window_days }} days)</h2>
-  {% if soon %}
+  <h2>{{ box.title }}</h2>
+  {% if box.rows %}
   <table>
     <thead><tr><th>Employee</th><th>Item</th><th>Date</th><th>When</th><th></th></tr></thead>
     <tbody>
-    {% for i in soon %}
-      <tr>
+    {% for i in box.rows %}
+      <tr {% if i.status == 'overdue' or i.status == 'flag' %}class="is-urgent"{% endif %}>
         <td><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></td>
         <td>{{ i.label }}{% if i.detail %} <span class="muted">({{ i.detail }})</span>{% endif %}</td>
-        <td>{{ i.event_date }}</td>
-        <td>
-          {% if i.status == 'today' %}
-            <span class="badge badge-today">Today</span>
-          {% else %}
-            <span class="badge badge-upcoming">in {{ i.days }}d</span>
-          {% endif %}
-        </td>
-        <td>
-          <form method="post" action="/reminders/dismiss" style="margin:0">
-            <input type="hidden" name="event_key" value="{{ i.event_key }}">
-            <input type="hidden" name="employee_id" value="{{ i.employee_id }}">
-            <input type="hidden" name="kind" value="{{ i.kind }}">
-            <input type="hidden" name="event_date" value="{{ i.event_date }}">
-            <input type="hidden" name="next" value="/?days={{ window_days }}">
-            <button type="submit" class="btn btn-secondary">Clear</button>
-          </form>
-        </td>
+        <td>{% if i.event_date %}{{ i.event_date }}{% else %}<span class="muted">Not recorded</span>{% endif %}</td>
+        <td>{{ status_badge(i) }}</td>
+        <td>{{ clear_form(i, window_days) }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p class="muted">Nothing upcoming in this window.</p>
+  <p class="muted">Nothing due</p>
   {% endif %}
 </div>
+{% endfor %}
 
 {% if password_on %}
 <p class="muted"><a href="/logout">Sign out</a></p>

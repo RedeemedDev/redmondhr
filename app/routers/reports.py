@@ -1,4 +1,4 @@
-"""Reports: upcoming birthdays and anniversaries (+ CSV export)."""
+"""Reports: birthdays, yearly raises, and tenure milestones, plus CSV export."""
 from __future__ import annotations
 
 import csv
@@ -16,6 +16,26 @@ from app.notifications import build_notifications, filter_by_kind
 router = APIRouter(tags=["reports"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
 
+RAISE_KINDS = {"raise", "raise_missing_promo"}
+MILESTONE_KINDS = {"milestone", "milestone_tl"}
+REPORT_KINDS = {"birthday", *RAISE_KINDS, *MILESTONE_KINDS}
+
+
+def _report_items(days: int) -> list[dict]:
+    employees = crud.list_employees()
+    histories = crud.list_wage_history_map([e["id"] for e in employees])
+    return build_notifications(employees, window_days=days, histories=histories)
+
+
+def _filter_report_kind(items: list[dict], kind: str) -> list[dict]:
+    if kind == "birthdays":
+        return filter_by_kind(items, {"birthday"})
+    if kind in ("raises", "anniversaries"):
+        return filter_by_kind(items, RAISE_KINDS)
+    if kind == "milestones":
+        return filter_by_kind(items, MILESTONE_KINDS)
+    return filter_by_kind(items, REPORT_KINDS)
+
 
 @router.get("/reports", response_class=HTMLResponse)
 async def reports_page(request: Request, days: int = DEFAULT_WINDOW_DAYS):
@@ -23,16 +43,14 @@ async def reports_page(request: Request, days: int = DEFAULT_WINDOW_DAYS):
         days = DEFAULT_WINDOW_DAYS
     if days > 365:
         days = 365
-    employees = crud.list_employees()
-    all_items = build_notifications(employees, window_days=days)
-    birthdays = filter_by_kind(all_items, {"birthday"})
-    anniversaries = filter_by_kind(all_items, {"anniversary"})
+    all_items = _report_items(days)
     return templates.TemplateResponse(
         "reports.html",
         {
             "request": request,
-            "birthdays": birthdays,
-            "anniversaries": anniversaries,
+            "birthdays": filter_by_kind(all_items, {"birthday"}),
+            "raises": filter_by_kind(all_items, RAISE_KINDS),
+            "milestones": filter_by_kind(all_items, MILESTONE_KINDS),
             "window_days": days,
         },
     )
@@ -42,14 +60,8 @@ async def reports_page(request: Request, days: int = DEFAULT_WINDOW_DAYS):
 async def reports_csv(days: int = DEFAULT_WINDOW_DAYS, kind: str = "all"):
     if days < 1:
         days = DEFAULT_WINDOW_DAYS
-    employees = crud.list_employees()
-    all_items = build_notifications(employees, window_days=days)
-    if kind == "birthdays":
-        items = filter_by_kind(all_items, {"birthday"})
-    elif kind == "anniversaries":
-        items = filter_by_kind(all_items, {"anniversary"})
-    else:
-        items = filter_by_kind(all_items, {"birthday", "anniversary"})
+    all_items = _report_items(days)
+    items = _filter_report_kind(all_items, kind)
 
     buf = io.StringIO()
     writer = csv.writer(buf)
