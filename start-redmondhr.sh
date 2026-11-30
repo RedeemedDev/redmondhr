@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # RedmondHR offline launcher (Linux / WSL)
 # Starts uvicorn in the background, opens the default browser, then keeps
-# this console in the foreground. Closing the window (or Ctrl+C) stops the
-# server — same lifecycle as a normal desktop app.
+# this console in the foreground. Closing the browser stops the server
+# (pages send a heartbeat). This window then closes on its own.
+# Closing the window still stops the server too.
 #
 # Windows Desktop .lnk → wsl.exe -d <distro> --cd <project> -- bash ./start-redmondhr.sh
 # Use WindowStyle=1 (normal) so the console stays visible; closing it quits.
@@ -144,8 +145,8 @@ if [[ -f "$PID_FILE" ]]; then
     trap 'cleanup; exit 0' INT TERM HUP
     echo ""
     echo "RedmondHR is running at $URL"
-    echo "Close this window to stop RedmondHR."
-    echo "(Ctrl+C also stops.)"
+    echo "Closing the browser stops RedmondHR."
+    echo "This window closes on its own after that."
     echo ""
     while pid_alive "$WAIT_PID"; do
       sleep 1
@@ -172,8 +173,8 @@ if port_in_use; then
     trap 'cleanup; exit 0' INT TERM HUP
     echo ""
     echo "RedmondHR is running at $URL (pid $DISCOVERED)"
-    echo "Close this window to stop RedmondHR."
-    echo "(Ctrl+C also stops.)"
+    echo "Closing the browser stops RedmondHR."
+    echo "This window closes on its own after that."
     echo ""
     while pid_alive "$WAIT_PID"; do
       sleep 1
@@ -195,6 +196,8 @@ fi
 
 export PYTHONUNBUFFERED=1
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+# Dev `uvicorn --reload` does not set this, so it will not exit when the browser closes.
+export REDMONDHR_EXIT_WHEN_IDLE=1
 
 # Background child (not nohup/disown): same session so closing the console
 # can deliver SIGHUP; EXIT trap also kills via pid file.
@@ -236,8 +239,8 @@ open_browser
 
 echo ""
 echo "RedmondHR is running at $URL"
-echo "Close this window to stop RedmondHR."
-echo "(Ctrl+C also stops.)"
+echo "Closing the browser stops RedmondHR."
+echo "This window closes on its own after that."
 echo ""
 
 # Foreground wait: when uvicorn exits, we exit and the trap cleans up.
