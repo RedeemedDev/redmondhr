@@ -32,6 +32,7 @@
   --demo: #641519;
   --demo-bg: #f6eeee;
   --sensitive: #9a3412;
+  --gold: #c6a15b;
   --radius: 10px;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -263,3 +264,55 @@ textarea { min-height: 90px; resize: vertical; }
 .kv { margin-bottom: 0.65rem; }
 .kv dt { font-size: 0.75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
 .kv dd { margin: 0.1rem 0 0; }
+
+.caught-up {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.95rem 1.15rem;
+  margin: 0 0 1rem;
+  box-shadow: var(--shadow);
+}
+.caught-up strong {
+  display: block;
+  color: var(--accent);
+  font-size: 1.2rem;
+}
+
+.sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.sound-toggle svg { width: 1.05rem; height: 1.05rem; display: block; }
+.sound-toggle .icon-off { display: none; }
+.sound-toggle.is-muted .icon-on { display: none; }
+.sound-toggle.is-muted .icon-off { display: block; }
+
+.clear-check {
+  display: inline-block;
+  margin-right: 0.35rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+.reminder-row.is-clearing .cell-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.reminder-row.is-clearing td {
+  animation: clear-away 0.7s ease forwards;
+}
+@keyframes clear-away {
+  0%, 42% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(1.75rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reminder-row.is-clearing td { animation: none; }
+}
+
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}

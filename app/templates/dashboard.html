@@ -23,6 +23,9 @@
 {% endmacro %}
 {% block content %}
 <h1>Dashboard</h1>
+<div class="caught-up" id="caught-up" role="status"{% if not all_caught_up %} hidden{% endif %}>
+  <strong>Nothing overdue. Go grab a coffee.</strong>
+</div>
 <p class="lead">Manager-only HR toolkit for {{ company_name }}. Records live locally; company-wide docs can stay in cloud storage.</p>
 <p class="muted">Separate boxes for driver's license expiry, health card expiry, follow-up orientation, probation over, birthdays, raises, and milestones. Birthdays, raises, and milestones stay overdue for 60 days after the date. Orientation and probation cover hires from the last 6 months.</p>
 
@@ -40,11 +43,11 @@
     <div class="l">Employees</div>
   </div>
   <div class="stat">
-    <div class="n">{{ overdue_count }}</div>
+    <div class="n" id="overdue-count">{{ overdue_count }}</div>
     <div class="l">Overdue items</div>
   </div>
   <div class="stat">
-    <div class="n">{{ soon_count }}</div>
+    <div class="n" id="soon-count">{{ soon_count }}</div>
     <div class="l">Upcoming (next {{ window_days }} days)</div>
   </div>
 </div>
@@ -52,33 +55,49 @@
 <div class="actions">
   <a class="btn" href="/employees/new">Add employee</a>
   <a class="btn btn-secondary" href="/reports">Reports</a>
+  <button type="button" class="btn btn-secondary sound-toggle" id="sound-toggle" aria-pressed="true" aria-label="Sound on. Mute celebration sounds.">
+    <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10v4h4l5 4V6L8 10H4z"></path>
+      <path d="M16 9.5a3.5 3.5 0 0 1 0 5"></path>
+      <path d="M18.5 7a7 7 0 0 1 0 10"></path>
+    </svg>
+    <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10v4h4l5 4V6L8 10H4z"></path>
+      <path d="M19 9l-6 6"></path>
+      <path d="M13 9l6 6"></path>
+    </svg>
+    <span>Sound</span>
+  </button>
 </div>
 
+<div id="reminders">
 {% for box in boxes %}
-<div class="card">
+<div class="card reminder-box" data-box="{{ box.key }}">
   <h2>{{ box.title }}</h2>
   {% if box.rows %}
   <table>
     <thead><tr><th>Employee</th><th>Item</th><th>Date</th><th>When</th><th></th></tr></thead>
     <tbody>
     {% for i in box.rows %}
-      <tr {% if i.status == 'overdue' or i.status == 'flag' %}class="is-urgent"{% endif %}>
-        <td><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></td>
-        <td>{{ i.label }}{% if i.detail %} <span class="muted">({{ i.detail }})</span>{% endif %}</td>
-        <td>{% if i.event_date %}{{ i.event_date }}{% else %}<span class="muted">Not recorded</span>{% endif %}</td>
-        <td>{{ status_badge(i) }}</td>
+      <tr class="reminder-row{% if i.status == 'overdue' or i.status == 'flag' %} is-urgent{% endif %}" data-status="{{ i.status }}">
+        <td><span class="cell-text"><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></span></td>
+        <td><span class="cell-text">{{ i.label }}{% if i.detail %} <span class="muted">({{ i.detail }})</span>{% endif %}</span></td>
+        <td><span class="cell-text">{% if i.event_date %}{{ i.event_date }}{% else %}<span class="muted">Not recorded</span>{% endif %}</span></td>
+        <td><span class="cell-text">{{ status_badge(i) }}</span></td>
         <td>{{ clear_form(i, window_days) }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p class="muted">Nothing due</p>
+  <p class="muted nothing-due">Nothing due</p>
   {% endif %}
 </div>
 {% endfor %}
+</div>
 
 {% if password_on %}
 <p class="muted"><a href="/logout">Sign out</a></p>
 {% endif %}
+<script src="/static/celebrate.js"></script>
 {% endblock %}
