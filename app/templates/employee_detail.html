@@ -86,7 +86,7 @@
               </div>
               <div>
                 <label for="edit-date-{{ h.id }}">Effective date</label>
-                <input type="date" id="edit-date-{{ h.id }}" name="effective_date" data-date-gate value="{{ display_date(h.effective_date) }}" required>
+                <input type="date" id="edit-date-{{ h.id }}" name="effective_date" data-date-gate min="1900-01-01" max="2100-12-31" value="{{ display_date(h.effective_date) }}" required>
               </div>
               <div>
                 <label for="edit-amount-{{ h.id }}">Wage</label>
@@ -124,7 +124,7 @@
       </div>
       <div>
         <label for="effective_date">Effective date</label>
-        <input type="date" id="effective_date" name="effective_date" data-date-gate required>
+        <input type="date" id="effective_date" name="effective_date" data-date-gate min="1900-01-01" max="2100-12-31" required>
       </div>
       <div>
         <label for="amount">Wage (optional for promotion)</label>

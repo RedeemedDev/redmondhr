@@ -12,7 +12,7 @@
     </div>
     <div>
       <label for="date_of_birth">Date of birth</label>
-      <input type="date" id="date_of_birth" name="date_of_birth" value="{{ display_date(employee.date_of_birth) if employee else '' }}">
+      <input type="date" id="date_of_birth" name="date_of_birth" min="1900-01-01" max="2100-12-31" value="{{ display_date(employee.date_of_birth) if employee else '' }}">
     </div>
     <div>
       <label for="phone">Phone</label>
@@ -21,12 +21,10 @@
     <div>
       <label for="wage">Wage</label>
       <input type="text" id="wage" name="wage" data-format="wage" value="{{ display_wage(employee.wage) if employee else '' }}" placeholder="25.50 or 2550">
-      <p class="hint">Hourly. 25.50, 25, or 2550 all become $25.50 when you leave the field.</p>
     </div>
     <div class="full">
       <label for="address">Address</label>
       <input type="text" id="address" name="address" data-format="address" value="{{ display_address(employee.address) if employee else '' }}">
-      <p class="hint">A postal code such as k1a0b1 becomes K1A 0B1.</p>
     </div>
 
     <div>
@@ -35,23 +33,21 @@
     </div>
     <div>
       <label for="drivers_license_expiry">Driver's license expiration</label>
-      <input type="date" id="drivers_license_expiry" name="drivers_license_expiry" value="{{ display_date(employee.drivers_license_expiry) if employee else '' }}">
+      <input type="date" id="drivers_license_expiry" name="drivers_license_expiry" min="1900-01-01" max="2100-12-31" value="{{ display_date(employee.drivers_license_expiry) if employee else '' }}">
     </div>
 
     <div class="sensitive">
       <label for="health_card_number">Health card number (sensitive)</label>
       <input type="text" id="health_card_number" name="health_card_number" data-format="health" value="{{ display_health(employee.health_card_number) if employee else '' }}" placeholder="1234-567-890-AB">
-      <p class="hint">Canadian health card. Store it only if your process requires it.</p>
     </div>
     <div class="sensitive">
       <label for="health_card_expiry">Health card expiration</label>
-      <input type="date" id="health_card_expiry" name="health_card_expiry" value="{{ display_date(employee.health_card_expiry) if employee else '' }}">
+      <input type="date" id="health_card_expiry" name="health_card_expiry" min="1900-01-01" max="2100-12-31" value="{{ display_date(employee.health_card_expiry) if employee else '' }}">
     </div>
 
     <div>
       <label for="date_of_hire">Hire / start date</label>
-      <input type="date" id="date_of_hire" name="date_of_hire" value="{{ display_date(employee.date_of_hire or employee.company_start_date) if employee else '' }}">
-      <p class="hint">Anniversaries, follow-up orientation, and probation reminders all use this date.</p>
+      <input type="date" id="date_of_hire" name="date_of_hire" min="1900-01-01" max="2100-12-31" value="{{ display_date(employee.date_of_hire or employee.company_start_date) if employee else '' }}">
     </div>
 
     <div>
@@ -79,7 +75,6 @@
         <option value="{{ value }}" {% if employee and employee.millwright_level == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
-      <p class="hint">Only applies when Specialty is Millwright.</p>
     </div>
 
     <div class="full">
@@ -90,11 +85,10 @@
     {% if employee %}
     <div class="full">
       <h3 style="margin:0.5rem 0 0;">Wage / promotion history (this save)</h3>
-      <p class="hint">If you change wage, a history row is added. Check Team Lead to log a promotion.</p>
     </div>
     <div>
       <label for="history_effective_date">Effective date</label>
-      <input type="date" id="history_effective_date" name="history_effective_date">
+      <input type="date" id="history_effective_date" name="history_effective_date" min="1900-01-01" max="2100-12-31">
     </div>
     <div>
       <label for="history_note">History note (optional)</label>

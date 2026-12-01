@@ -11,6 +11,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 _DATE_FORMATS = ("%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y")
+MIN_DATE_YEAR = 1900
+MAX_DATE_YEAR = 2100
 _WAGE_STORED = re.compile(r"\d+\.\d{2}")
 _POSTAL = re.compile(
     r"\b([ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z])[ -]?(\d[ABCEGHJ-NPRSTV-Z]\d)\b",
@@ -23,15 +25,25 @@ _PHONE_EXT = re.compile(
 
 
 def normalize_date(value: str | None) -> str:
-    """YYYY-MM-DD when the text is a real date. Otherwise the trimmed text."""
+    """YYYY-MM-DD when the text is a real date from 1900 through 2100.
+
+    A date outside that year range is ignored (returned blank). Text that is
+    not a date is left as typed.
+    """
     raw = (value or "").strip()
     if not raw:
         return ""
+    year_first = re.fullmatch(r"(\d+)-(\d{2})-(\d{2})", raw)
+    if year_first and not (MIN_DATE_YEAR <= int(year_first.group(1)) <= MAX_DATE_YEAR):
+        return ""
     for fmt in _DATE_FORMATS:
         try:
-            return datetime.strptime(raw, fmt).date().isoformat()
+            parsed = datetime.strptime(raw, fmt).date()
         except ValueError:
             continue
+        if MIN_DATE_YEAR <= parsed.year <= MAX_DATE_YEAR:
+            return parsed.isoformat()
+        return ""
     return raw
 
 
