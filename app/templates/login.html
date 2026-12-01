@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Login — {{ app_name }}</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v={{ asset_version('styles.css') }}">
 </head>
 <body>
   <div class="login-wrap">
@@ -21,6 +21,6 @@
       </form>
     </div>
   </div>
-  <script src="/static/heartbeat.js"></script>
+  <script src="/static/heartbeat.js?v={{ asset_version('heartbeat.js') }}"></script>
 </body>
 </html>

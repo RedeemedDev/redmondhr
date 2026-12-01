@@ -3,18 +3,17 @@ from __future__ import annotations
 
 import csv
 import io
-from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
-from fastapi.templating import Jinja2Templates
 
 from app import crud
 from app.config import DEFAULT_WINDOW_DAYS
 from app.notifications import build_notifications, filter_by_kind
+from app.templating import make_templates
 
 router = APIRouter(tags=["reports"])
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+templates = make_templates()
 
 RAISE_KINDS = {"raise", "raise_missing_promo"}
 MILESTONE_KINDS = {"milestone", "milestone_tl"}

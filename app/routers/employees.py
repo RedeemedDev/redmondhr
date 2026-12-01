@@ -6,13 +6,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
-
 from app import crud
 from app.config import UPLOADS_DIR
+from app.templating import make_templates
 
 router = APIRouter(tags=["employees"])
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+templates = make_templates()
 
 
 def _form_to_employee(form: dict) -> dict:

@@ -328,6 +328,107 @@ class ReminderDateTests(unittest.TestCase):
         licenses = next(box for box in boxes if box["key"] == "dl_expiry")
         self.assertEqual(birthdays["rows"][0]["status"], "overdue")
         self.assertEqual(licenses["rows"][0]["status"], "upcoming")
+        self.assertTrue(all(box["window_days"] == 30 for box in boxes))
+
+    def test_shared_window_still_limits_every_box(self):
+        """Reports pass one window_days and do not send per-box windows."""
+        later = TODAY + timedelta(days=40)
+        emp = person(
+            date_of_birth=later.replace(year=1991).isoformat(),
+            drivers_license_expiry=later.isoformat(),
+        )
+        quiet = build_notifications([emp], window_days=30, today=TODAY)
+        self.assertEqual(of_kind(quiet, "dl_expiry"), [])
+        self.assertEqual(of_kind(quiet, "birthday"), [])
+        shown = build_notifications([emp], window_days=40, today=TODAY)
+        self.assertEqual(only(shown, "dl_expiry")["days"], 40)
+        self.assertEqual(only(shown, "birthday")["days"], 40)
+        self.assertEqual(only(shown, "birthday")["note"], "turning 35")
+
+    def test_each_box_window_filters_only_that_box(self):
+        birthday = TODAY + timedelta(days=20)
+        license_due = TODAY + timedelta(days=50)
+        health_overdue = TODAY - timedelta(days=8)
+        raise_on = TODAY + timedelta(days=15)
+        emp = person(
+            id=21,
+            name="Casey Window",
+            date_of_birth=birthday.replace(year=1985).isoformat(),
+            drivers_license_expiry=license_due.isoformat(),
+            health_card_expiry=health_overdue.isoformat(),
+            company_start_date=raise_on.replace(year=raise_on.year - 4).isoformat(),
+        )
+        narrow = build_notifications(
+            [emp],
+            window_days=30,
+            today=TODAY,
+            windows={
+                "birthday": 10,
+                "dl_expiry": 30,
+                "health_card_expiry": 5,
+                "raise": 30,
+            },
+        )
+        self.assertEqual(of_kind(narrow, "birthday"), [])
+        self.assertEqual(of_kind(narrow, "dl_expiry"), [])
+        self.assertEqual(only(narrow, "health_card_expiry")["status"], "overdue")
+        raise_item = only(narrow, "raise")
+        self.assertEqual(raise_item["days"], 15)
+        self.assertEqual(raise_item["note"], "4 years since start")
+
+        wide = build_notifications(
+            [emp],
+            window_days=7,
+            today=TODAY,
+            windows={"birthday": 25, "dl_expiry": 60},
+        )
+        self.assertEqual(only(wide, "birthday")["note"], "turning 41")
+        self.assertEqual(only(wide, "dl_expiry")["days"], 50)
+        self.assertEqual(only(wide, "health_card_expiry")["status"], "overdue")
+        self.assertEqual(of_kind(wide, "raise"), [])
+
+        boxes = group_notifications(wide, {"birthday": 25, "dl_expiry": 60})
+        self.assertEqual(next(box["window_days"] for box in boxes if box["key"] == "birthday"), 25)
+        self.assertEqual(next(box["window_days"] for box in boxes if box["key"] == "raise"), 30)
+
+    def test_short_window_keeps_overdue_recurring_items(self):
+        passed = TODAY - timedelta(days=10)
+        emp = person(date_of_birth=passed.replace(year=1990).isoformat())
+        item = only(
+            build_notifications([emp], today=TODAY, windows={"birthday": 1}),
+            "birthday",
+        )
+        self.assertEqual(item["status"], "overdue")
+        self.assertEqual(item["note"], "turning 36")
+
+    def test_notes_keep_milestone_and_missing_promotion_wording(self):
+        soon = TODAY + timedelta(days=6)
+        missing = person(
+            id=4,
+            name="Riley Brooks",
+            role="team_lead",
+            company_start_date=(TODAY + timedelta(days=5)).replace(year=TODAY.year - 4).isoformat(),
+        )
+        flagged = only(build_notifications([missing], window_days=30, today=TODAY), "raise_missing_promo")
+        self.assertEqual(flagged["note"], "Promotion date missing")
+
+        company = person(company_start_date=soon.replace(year=soon.year - 5).isoformat())
+        milestone = only(build_notifications([company], window_days=30, today=TODAY), "milestone")
+        self.assertEqual(milestone["note"], "5 years at company")
+
+        lead = person(id=9, role="team_lead", company_start_date="2010-01-01")
+        bracket = only(
+            build_notifications(
+                [lead],
+                window_days=30,
+                today=TODAY,
+                histories={
+                    9: [{"event_type": "promotion", "effective_date": soon.replace(year=soon.year - 5).isoformat()}]
+                },
+            ),
+            "milestone_tl",
+        )
+        self.assertEqual(bracket["note"], "New TL Bracket (5 years as TL)")
 
 
 if __name__ == "__main__":

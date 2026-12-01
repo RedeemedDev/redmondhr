@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}RedmondHR{% endblock %}</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v={{ asset_version('styles.css') }}">
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,6 @@
       RedmondHR holds manager HR records and uploads locally in <code>./data</code>.
     </p>
   </main>
-  <script src="/static/heartbeat.js"></script>
+  <script src="/static/heartbeat.js?v={{ asset_version('heartbeat.js') }}"></script>
 </body>
 </html>

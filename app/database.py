@@ -64,6 +64,11 @@ CREATE TABLE IF NOT EXISTS wage_history (
     FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS reminder_windows (
+    box_key TEXT PRIMARY KEY,
+    window_days INTEGER NOT NULL
+);
+
 
 CREATE INDEX IF NOT EXISTS idx_employees_name ON employees(name);
 CREATE INDEX IF NOT EXISTS idx_documents_employee ON documents(employee_id);
@@ -104,7 +109,11 @@ def _existing_columns(conn: sqlite3.Connection, table: str) -> set[str]:
 
 
 def migrate_schema(conn: sqlite3.Connection) -> None:
-    """Add missing columns on existing DBs (ALTER TABLE ADD COLUMN IF NOT EXISTS style)."""
+    """Add missing columns on existing DBs (ALTER TABLE ADD COLUMN IF NOT EXISTS style).
+
+    New tables such as reminder_windows are created by SCHEMA
+    (CREATE TABLE IF NOT EXISTS), which runs before this function.
+    """
     existing = _existing_columns(conn, "employees")
     for col, col_type in _EMPLOYEE_COLUMN_MIGRATIONS:
         if col not in existing:
