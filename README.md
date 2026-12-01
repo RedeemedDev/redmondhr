@@ -20,7 +20,7 @@ RedmondHR helps a manager keep employee records, expiry reminders, roles/special
 - Uploads: past reviews and disciplinary documents (files on disk; metadata in SQLite)
 
 ### Notifications (default 30-day window)
-Upcoming **and** overdue:
+Shown on the Dashboard. Look-ahead is `/?days=` (1 to 365, default 30). Upcoming **and** overdue:
 - Driver's license expiry
 - Health card expiry
 - Birthday (shows turning age)
@@ -28,7 +28,7 @@ Upcoming **and** overdue:
 - Follow-Up Orientation (**hire / start date + 21 days**)
 - Probation Over (**hire / start date + 3 calendar months**)
 
-Dismissed reminders can be Cleared from the dashboard / notifications page.
+Dismissed reminders can be Cleared from the dashboard, and the look-ahead is kept. `/notifications` redirects to the dashboard and preserves `days`.
 
 ### Employees list sorting
 Click column headers to sort (▴ ascending / ▾ descending). Search (`q`) is preserved when toggling.

@@ -22,7 +22,7 @@ from app.config import (
 from app.database import init_db, db_session
 from app.demo_data import load_demo_data
 from app.notifications import build_notifications, list_dismissed_keys, filter_dismissed, dismiss_reminder
-from app.routers import employees, notifications, reports
+from app.routers import employees, reports
 
 BASE = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE / "templates"
@@ -36,7 +36,6 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 app.include_router(employees.router)
-app.include_router(notifications.router)
 app.include_router(reports.router)
 
 
@@ -87,15 +86,25 @@ async def logout(request: Request):
     return RedirectResponse("/", status_code=303)
 
 
+def _window_days(days: int) -> int:
+    """Same look-ahead rules as Reports: below 1 uses the default, above 365 caps."""
+    if days < 1:
+        days = DEFAULT_WINDOW_DAYS
+    if days > 365:
+        days = 365
+    return days
+
+
 @app.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request):
+async def dashboard(request: Request, days: int = DEFAULT_WINDOW_DAYS):
+    days = _window_days(days)
     employees = crud.list_employees()
-    items = build_notifications(employees, window_days=DEFAULT_WINDOW_DAYS)
+    items = build_notifications(employees, window_days=days)
     with db_session() as conn:
         dismissed = list_dismissed_keys(conn)
     items = filter_dismissed(items, dismissed)
     overdue = [i for i in items if i["status"] == "overdue"]
-    soon = [i for i in items if i["status"] != "overdue"][:8]
+    soon = [i for i in items if i["status"] != "overdue"]
     return templates.TemplateResponse(
         "dashboard.html",
         {
@@ -103,12 +112,21 @@ async def dashboard(request: Request):
             "employee_count": len(employees),
             "overdue": overdue,
             "soon": soon,
-            "window_days": DEFAULT_WINDOW_DAYS,
+            "window_days": days,
             "password_on": password_required(),
             "app_name": APP_NAME,
             "company_name": COMPANY_NAME,
         },
     )
+
+
+@app.get("/notifications")
+async def notifications_redirect(days: int | None = None):
+    """Former notifications page. The dashboard lists the same reminders."""
+    if days is None:
+        return RedirectResponse("/", status_code=307)
+    return RedirectResponse(f"/?days={days}", status_code=307)
+
 
 @app.post("/reminders/dismiss")
 async def reminders_dismiss(
