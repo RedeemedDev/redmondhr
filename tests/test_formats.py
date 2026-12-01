@@ -4,6 +4,7 @@ from __future__ import annotations
 import unittest
 
 from app.formats import (
+    canonical_date,
     display_wage,
     normalize_address,
     normalize_date,
@@ -81,6 +82,16 @@ class CardAndAddressTests(unittest.TestCase):
         self.assertEqual(normalize_date("01/12/2026"), "2026-12-01")
         self.assertEqual(normalize_date("soon"), "soon")
         self.assertEqual(normalize_date(""), "")
+
+    def test_dates_outside_1900_to_2100_are_ignored(self):
+        self.assertEqual(normalize_date("1899-12-31"), "")
+        self.assertEqual(normalize_date("2101-01-01"), "")
+        self.assertEqual(normalize_date("10000-06-01"), "")
+        self.assertEqual(normalize_date("1900-01-01"), "1900-01-01")
+        self.assertEqual(normalize_date("2100-12-31"), "2100-12-31")
+        self.assertIsNone(canonical_date("1899-06-01"))
+        self.assertIsNone(canonical_date("2101-06-01"))
+        self.assertEqual(canonical_date("2026-06-15"), "2026-06-15")
 
 
 if __name__ == "__main__":

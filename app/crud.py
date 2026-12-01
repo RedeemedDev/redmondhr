@@ -53,6 +53,7 @@ ROLE_CHOICES = [
     ("mover_year_2", "Mover Year 2"),
     ("mover_year_3", "Mover Year 3"),
     ("team_lead", "Team Lead"),
+    ("office_staff", "Office Staff"),
 ]
 ROLE_LABELS = dict(ROLE_CHOICES)
 ROLE_SORT_ORDER = {
@@ -60,6 +61,7 @@ ROLE_SORT_ORDER = {
     "mover_year_2": 2,
     "mover_year_3": 3,
     "team_lead": 4,
+    "office_staff": 5,
 }
 
 SPECIALTY_CHOICES = [
@@ -166,9 +168,17 @@ def normalize_employee_fields(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _name_sort_key(name: str | None) -> tuple[str, str]:
+    """Last word, then the rest, case-insensitive. A single word is the last name."""
+    parts = (name or "").split()
+    if not parts:
+        return ("", "")
+    return (parts[-1].casefold(), " ".join(parts[:-1]).casefold())
+
+
 def _sort_key_role(emp: dict) -> tuple:
     role = emp.get("role") or ""
-    return (ROLE_SORT_ORDER.get(role, 99), (emp.get("name") or "").lower())
+    return (ROLE_SORT_ORDER.get(role, 99), _name_sort_key(emp.get("name")))
 
 
 def _sort_key_specialty(emp: dict) -> tuple:
@@ -181,12 +191,12 @@ def _sort_key_specialty(emp: dict) -> tuple:
     return (
         SPECIALTY_SORT_ORDER.get(specialty, 99),
         level_rank,
-        (emp.get("name") or "").lower(),
+        _name_sort_key(emp.get("name")),
     )
 
 
 def _sort_key_name(emp: dict) -> tuple:
-    return ((emp.get("name") or "").lower(),)
+    return _name_sort_key(emp.get("name"))
 
 
 def _shared_hire_date(emp: dict) -> str | None:
@@ -202,8 +212,8 @@ def _sort_key_hire(emp: dict) -> tuple:
     # Chronological; nulls last; then name
     d = _shared_hire_date(emp)
     if not d:
-        return (1, "", (emp.get("name") or "").lower())
-    return (0, d, (emp.get("name") or "").lower())
+        return (1, "", _name_sort_key(emp.get("name")))
+    return (0, d, _name_sort_key(emp.get("name")))
 
 
 def _wage_sort_number(wage: str | None) -> float | None:
@@ -223,7 +233,7 @@ def _wage_sort_number(wage: str | None) -> float | None:
 def _sort_key_wage(emp: dict) -> tuple:
     # Numeric-ish when possible; else string; nulls last; then name
     raw = (emp.get("wage") or "").strip()
-    name = (emp.get("name") or "").lower()
+    name = _name_sort_key(emp.get("name"))
     if not raw:
         return (1, 0.0, "", name)
     num = _wage_sort_number(raw)
@@ -240,7 +250,7 @@ def list_employees(
     """List employees sorted by column.
 
     Natural ascending meanings:
-      name: A→Z
+      name: last name, then first name
       hire: earliest→latest (nulls last)
       role: Year 1 → Team Lead
       specialty: Millwright (Y2→…→Full Cert) → AZ → None

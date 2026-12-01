@@ -17,7 +17,7 @@ RedmondHR helps a manager keep employee records, expiry reminders, roles/special
 - Hire / start date (stored as both date_of_hire and company_start_date), wage, notes
 - Phone, Ontario driver's licence, and health card format when you leave the field. A postal code in the address becomes A1A 1A1. Saving without JavaScript uses the same rules.
 - Hourly wage: a decimal is dollars (25.5 becomes $25.50). 1 or 2 digits are whole dollars (25 becomes $25.00). 3 or 4 digits use the last two as cents (2550 becomes $25.50, 875 becomes $8.75). 5 or more digits with no decimal stay as typed.
-- Role (Mover Year 1-3 / Team Lead) + Specialty (None / AZ / Millwright) + Millwright level when applicable
+- Role (Mover Year 1-3 / Team Lead / Office Staff) + Specialty (None / AZ / Millwright) + Millwright level when applicable
 - Wage and promotion history can be edited. Types are Starting Wage, Wage change, and Promoted to Team Lead. Add to history needs an effective date. The profile wage follows the latest history amount.
 - Uploads: past reviews and disciplinary documents (files on disk; metadata in SQLite)
 
@@ -39,7 +39,7 @@ Reports keep their own look-ahead (default 30 days, or `REDMONDHR_WINDOW_DAYS`).
 ### Employees list sorting
 Click column headers to sort (▴ ascending / ▾ descending). Search (`q`) is preserved when toggling.
 - `?sort=name|hire|role|specialty|wage` with `?dir=asc|desc` (alias `order=`)
-- Natural ascending: name A→Z; hire earliest→latest; role Year 1→Team Lead; specialty Millwright (Y2→Full Cert)→AZ→None; wage low→high when parseable
+- Natural ascending: name by last name, then first name; hire earliest to latest; role Year 1 to Team Lead, then Office Staff; specialty Millwright (Y2 to Full Cert) to AZ to None; wage low to high when parseable
 - Second click on the same header reverses; clicking a different header starts that column ascending
 
 ### Reports

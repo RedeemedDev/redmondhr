@@ -102,6 +102,17 @@ textarea:focus-visible {
   padding: 1.1rem 1.25rem;
   box-shadow: var(--shadow);
   margin-bottom: 1rem;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.card:not(.reminder-box):hover,
+.stat:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+}
+/* Reminder boxes scroll inside and pin the column titles. A transform on
+   that card would stop the header from sticking, so they only deepen the shadow. */
+.reminder-box:hover {
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
 }
 
 h1 { font-size: 1.45rem; margin: 0 0 0.5rem; color: var(--ink); }
@@ -128,6 +139,7 @@ h3 { color: var(--ink-soft); }
   border-radius: var(--radius);
   padding: 1rem;
   box-shadow: var(--shadow);
+  transition: transform 180ms ease, box-shadow 180ms ease;
 }
 .stat .n { font-size: 1.75rem; font-weight: 700; color: var(--accent); }
 .stat .l { color: var(--muted); font-size: 0.85rem; }
@@ -142,6 +154,10 @@ h3 { color: var(--ink-soft); }
   font-size: 0.95rem;
   cursor: pointer;
   text-decoration: none !important;
+  transition: transform 120ms ease, background-color 150ms ease;
+}
+.btn:active {
+  transform: scale(0.96);
 }
 .btn:hover { background: var(--accent-hover); }
 .btn-secondary {
@@ -434,6 +450,17 @@ textarea { min-height: 90px; resize: vertical; }
 }
 @media (prefers-reduced-motion: reduce) {
   .reminder-row.is-clearing td { animation: none; }
+  .card,
+  .stat,
+  .btn {
+    transition: none;
+  }
+  .card:hover,
+  .stat:hover,
+  .reminder-box:hover,
+  .btn:active {
+    transform: none;
+  }
 }
 
 .confetti-layer {
