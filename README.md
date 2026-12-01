@@ -19,8 +19,8 @@ RedmondHR helps a manager keep employee records, expiry reminders, roles/special
 - Wage & promotion history (manual; Team Lead promotion checkbox on edit)
 - Uploads: past reviews and disciplinary documents (files on disk; metadata in SQLite)
 
-### Notifications (default 30-day window)
-Shown on the Dashboard as separate boxes. Look-ahead is `/?days=` (1 to 365, default 30).
+### Notifications
+Shown on the Dashboard as separate boxes. Each box has its own Next days setting (a whole number from 1 to 365). The default is 30 until you change it. The number is saved in the local database and remembered the next time you open RedmondHR. There is no single look-ahead for the whole dashboard.
 
 - Driver's license expiry
 - Health card expiry
@@ -30,7 +30,9 @@ Shown on the Dashboard as separate boxes. Look-ahead is `/?days=` (1 to 365, def
 - Raises: yearly anniversary of the company start date. Team Leads use their promotion date from wage history instead. A Team Lead with no promotion date is flagged.
 - Milestones: every 5 years at the company (5, 10, 15, ...), including Team Leads. Team Leads also get a New TL Bracket at 5 and 10 years from the promotion date.
 
-Birthdays, raises, and milestones stay overdue for 60 days after the date unless cleared, then the next occurrence is used. License and health card expiries stay listed until cleared. Dismissed reminders can be Cleared from the dashboard, and the look-ahead is kept. Clearing plays a short local animation, a quiet ding (with a mute button), and a larger burst when a box empties. When every box is empty the dashboard says nothing is overdue. `/notifications` redirects to the dashboard and preserves `days`.
+Birthdays, raises, and milestones stay overdue for 60 days after the date unless cleared, then the next occurrence is used. License and health card expiries stay listed until cleared. Upcoming items use that box's own Next days setting. Dismissed reminders can be Cleared from the dashboard. Clearing plays a short local animation, a quiet ding (with a mute button), and a larger burst when a box empties. When every box is empty the dashboard says nothing is overdue. `/notifications` redirects to the dashboard.
+
+Reports keep their own look-ahead (default 30 days, or `REDMONDHR_WINDOW_DAYS`).
 
 ### Employees list sorting
 Click column headers to sort (▴ ascending / ▾ descending). Search (`q`) is preserved when toggling.
@@ -107,11 +109,11 @@ Other useful env vars:
 | `REDMONDHR_PASSWORD` | _(empty)_ | If set, login required |
 | `REDMONDHR_SECRET_KEY` | dev default | Cookie signing secret |
 | `REDMONDHR_DATA_DIR` | `./data` | SQLite + uploads folder |
-| `REDMONDHR_WINDOW_DAYS` | `30` | Default notification window |
+| `REDMONDHR_WINDOW_DAYS` | `30` | Default look-ahead for Reports |
 | `REDMONDHR_LOAD_DEMO` | `1` | Load demo employees when DB is empty |
-| `REDMONDHR_EXIT_WHEN_IDLE` | off | Set by `start-redmondhr.sh` only. Shut down when no page has checked in |
-| `REDMONDHR_IDLE_TIMEOUT` | `15` | Seconds without a browser check-in before that shutdown |
+| `REDMONDHR_EXIT_WHEN_IDLE` | off | Set by `start-redmondhr.sh` only. Shut down after the browser closes |
 | `REDMONDHR_IDLE_GRACE` | `45` | Seconds to wait for the first page to open after launch |
+| `REDMONDHR_IDLE_CLOSE_GRACE` | `10` | Seconds to wait after the last page closes, so a refresh can cancel shutdown |
 
 ---
 
@@ -194,7 +196,7 @@ Adam's primary path is **WSL** (closing the browser quits the app, then the cons
 
 #### Quit (normal)
 
-**Close the browser.** Each open RedmondHR page checks in every few seconds. About 15 seconds after the last page stops checking in, the server shuts down and the launcher console closes with it. Refreshing a page, or moving between pages, does not stop it. A background tab still counts as open. Closing the console window still stops the server if you need to quit sooner.
+**Close the browser.** The open page tells RedmondHR when it is leaving. About 10 seconds later, if no new page has checked in, the server shuts down and the launcher console closes with it. Refreshing, moving between pages, or leaving a tab in the background does not stop it, even if that tab sits for hours. Closing the console window still stops the server if you need to quit sooner.
 
 #### Emergency stop (optional)
 
@@ -292,7 +294,7 @@ Do **not** commit `.venv/`, `data/`, or real passwords.
 python -m unittest discover -s tests
 ```
 
-Covers Team Lead raise dates, a missing promotion date, the 60 day lookback, 5 year milestones, the 6 month cutoff for orientation and probation, and that Clear still saves when the page asks for JSON.
+Covers Team Lead raise dates, a missing promotion date, the 60 day lookback, 5 year milestones, the 6 month cutoff for orientation and probation, per-box Next days settings, Clear still saving when the page asks for JSON, and shutdown only after the last page closes.
 
 ---
 

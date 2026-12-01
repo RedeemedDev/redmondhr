@@ -153,6 +153,8 @@
   }
 
   function emptyBox(box) {
+    var scroll = box.querySelector(".reminder-scroll");
+    if (scroll) scroll.remove();
     var table = box.querySelector("table");
     if (table) table.remove();
     if (!box.querySelector(".nothing-due")) {
@@ -229,10 +231,24 @@
       });
   }
 
+  function onWindowChange(event) {
+    var input = event.target;
+    if (!input || !input.classList || !input.classList.contains("window-days")) return;
+    var form = input.form;
+    if (!form) return;
+    if (!input.checkValidity()) {
+      input.reportValidity();
+      return;
+    }
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  }
+
   function start() {
     var root = document.getElementById("reminders");
     if (!root) return;
     root.addEventListener("submit", onSubmit);
+    root.addEventListener("change", onWindowChange);
     var toggle = document.getElementById("sound-toggle");
     if (!toggle) return;
     paintSound(toggle);

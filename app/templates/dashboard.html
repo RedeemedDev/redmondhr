@@ -11,13 +11,13 @@
     <span class="badge badge-upcoming">in {{ item.days }}d</span>
   {% endif %}
 {% endmacro %}
-{% macro clear_form(item, window_days) %}
-  <form method="post" action="/reminders/dismiss" style="margin:0">
+{% macro clear_form(item) %}
+  <form method="post" action="/reminders/dismiss" class="clear-form">
     <input type="hidden" name="event_key" value="{{ item.event_key }}">
     <input type="hidden" name="employee_id" value="{{ item.employee_id }}">
     <input type="hidden" name="kind" value="{{ item.kind }}">
     <input type="hidden" name="event_date" value="{{ item.event_date }}">
-    <input type="hidden" name="next" value="/?days={{ window_days }}">
+    <input type="hidden" name="next" value="/">
     <button type="submit" class="btn btn-secondary">Clear</button>
   </form>
 {% endmacro %}
@@ -27,15 +27,7 @@
   <strong>Nothing overdue. Go grab a coffee.</strong>
 </div>
 <p class="lead">Manager-only HR toolkit for {{ company_name }}. Records live locally; company-wide docs can stay in cloud storage.</p>
-<p class="muted">Separate boxes for driver's license expiry, health card expiry, follow-up orientation, probation over, birthdays, raises, and milestones. Birthdays, raises, and milestones stay overdue for 60 days after the date. Orientation and probation cover hires from the last 6 months.</p>
-
-<form class="card look-ahead" method="get" action="/">
-  <div class="field">
-    <label for="days">Look-ahead days</label>
-    <input type="number" id="days" name="days" min="1" max="365" value="{{ window_days }}" required>
-  </div>
-  <button class="btn btn-secondary" type="submit">Update</button>
-</form>
+<p class="muted">Separate boxes for driver's license expiry, health card expiry, follow-up orientation, probation over, birthdays, raises, and milestones. Each box has its own Next days setting, saved on this computer. Birthdays, raises, and milestones stay overdue for 60 days after the date. Orientation and probation cover hires from the last 6 months.</p>
 
 <div class="grid">
   <div class="stat">
@@ -48,7 +40,7 @@
   </div>
   <div class="stat">
     <div class="n" id="soon-count">{{ soon_count }}</div>
-    <div class="l">Upcoming (next {{ window_days }} days)</div>
+    <div class="l">Upcoming</div>
   </div>
 </div>
 
@@ -70,25 +62,34 @@
   </button>
 </div>
 
-<div id="reminders">
+<div id="reminders" class="reminder-grid">
 {% for box in boxes %}
 <div class="card reminder-box" data-box="{{ box.key }}">
-  <h2>{{ box.title }}</h2>
+  <div class="box-head">
+    <h2>{{ box.title }}</h2>
+    <form method="post" action="/reminders/window" class="window-form">
+      <label for="window-{{ box.key }}">Next</label>
+      <input class="window-days" type="number" id="window-{{ box.key }}" name="window_days" min="1" max="365" step="1" inputmode="numeric" required value="{{ box.window_days }}" aria-label="Next days for {{ box.title }}">
+      <span>days</span>
+      <input type="hidden" name="box_key" value="{{ box.key }}">
+    </form>
+  </div>
   {% if box.rows %}
+  <div class="reminder-scroll">
   <table>
-    <thead><tr><th>Employee</th><th>Item</th><th>Date</th><th>When</th><th></th></tr></thead>
+    <thead><tr><th>Employee</th><th class="nowrap">Date</th><th class="nowrap">When</th><th class="nowrap">Clear</th></tr></thead>
     <tbody>
     {% for i in box.rows %}
       <tr class="reminder-row{% if i.status == 'overdue' or i.status == 'flag' %} is-urgent{% endif %}" data-status="{{ i.status }}">
-        <td><span class="cell-text"><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a></span></td>
-        <td><span class="cell-text">{{ i.label }}{% if i.detail %} <span class="muted">({{ i.detail }})</span>{% endif %}</span></td>
-        <td><span class="cell-text">{% if i.event_date %}{{ i.event_date }}{% else %}<span class="muted">Not recorded</span>{% endif %}</span></td>
-        <td><span class="cell-text">{{ status_badge(i) }}</span></td>
-        <td>{{ clear_form(i, window_days) }}</td>
+        <td class="col-name"><span class="cell-text"><a href="/employees/{{ i.employee_id }}">{{ i.employee_name }}</a>{% if i.note %}<span class="emp-note">{{ i.note }}</span>{% endif %}</span></td>
+        <td class="nowrap"><span class="cell-text">{% if i.event_date %}{{ i.event_date }}{% else %}<span class="muted">Not recorded</span>{% endif %}</span></td>
+        <td class="nowrap"><span class="cell-text">{{ status_badge(i) }}</span></td>
+        <td class="nowrap">{{ clear_form(i) }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="muted nothing-due">Nothing due</p>
   {% endif %}
@@ -99,5 +100,5 @@
 {% if password_on %}
 <p class="muted"><a href="/logout">Sign out</a></p>
 {% endif %}
-<script src="/static/celebrate.js"></script>
+<script src="/static/celebrate.js?v={{ asset_version('celebrate.js') }}"></script>
 {% endblock %}

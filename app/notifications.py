@@ -14,6 +14,9 @@ from typing import Any
 
 LOOKBACK_DAYS = 60
 RECENT_HIRE_MONTHS = 6
+DEFAULT_BOX_WINDOW_DAYS = 30
+MIN_WINDOW_DAYS = 1
+MAX_WINDOW_DAYS = 365
 
 # Dashboard boxes, in display order. Kinds in a box share one card.
 BOXES: list[tuple[str, str, frozenset[str]]] = [
@@ -27,6 +30,8 @@ BOXES: list[tuple[str, str, frozenset[str]]] = [
 ]
 
 REPORT_KINDS = frozenset({"birthday", "raise", "raise_missing_promo", "milestone", "milestone_tl"})
+
+_BOX_KEYS = frozenset(key for key, _, _ in BOXES)
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -177,7 +182,7 @@ def _make_item(
         iso = event_date or ""
         status = status or "flag"
     eid = emp["id"]
-    return {
+    item = {
         "employee_id": eid,
         "employee_name": emp.get("name") or "",
         "kind": kind,
@@ -188,6 +193,34 @@ def _make_item(
         "detail": detail,
         "event_key": event_key or f"{kind}:{eid}:{iso}",
     }
+    item["note"] = employee_note(item)
+    return item
+
+
+def employee_note(item: dict[str, Any]) -> str:
+    """Useful detail for under the employee name.
+
+    The box title already names the category, so this is only the extra
+    wording that used to sit in the item column.
+    """
+    kind = item.get("kind") or ""
+    detail = (item.get("detail") or "").strip()
+    label = (item.get("label") or "").strip()
+    if kind == "raise_missing_promo":
+        return "Promotion date missing"
+    if kind == "milestone":
+        return label
+    if kind == "milestone_tl":
+        if label and detail:
+            return f"{label} ({detail})"
+        return label or detail
+    return detail
+
+
+def _window_days_for(box_key: str, window_days: int, windows: dict[str, int] | None) -> int:
+    if windows is not None and box_key in windows:
+        return int(windows[box_key])
+    return int(window_days)
 
 
 def _append_absolute(
@@ -250,14 +283,23 @@ def build_notifications(
     window_days: int = 30,
     today: date | None = None,
     histories: dict[int, list[dict]] | None = None,
+    windows: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     """Build reminder rows for every dashboard category.
 
     `histories` maps employee id to wage/promotion rows. When it is omitted,
     each employee dict may carry its own `wage_history` list.
+
+    `window_days` is one shared look-ahead (reports use this). `windows`
+    overrides it per dashboard box key. Overdue items and the 60 day
+    lookback do not depend on either value. A box left out of `windows`
+    uses `window_days`.
     """
     today = today or date.today()
-    window_end = today + timedelta(days=window_days)
+    window_end = {
+        key: today + timedelta(days=_window_days_for(key, window_days, windows))
+        for key, _, _ in BOXES
+    }
     items: list[dict[str, Any]] = []
 
     for emp in employees:
@@ -275,7 +317,7 @@ def build_notifications(
             label="Driver's license expiry",
             kind="dl_expiry",
             today=today,
-            window_end=window_end,
+            window_end=window_end["dl_expiry"],
         )
         _append_absolute(
             items,
@@ -284,12 +326,12 @@ def build_notifications(
             label="Health card expiry",
             kind="health_card_expiry",
             today=today,
-            window_end=window_end,
+            window_end=window_end["health_card_expiry"],
         )
 
         if start and _hired_recently(start, today):
             orientation_due = start + timedelta(days=21)
-            if orientation_due <= window_end:
+            if orientation_due <= window_end["follow_up_orientation"]:
                 items.append(
                     _make_item(
                         emp,
@@ -301,7 +343,7 @@ def build_notifications(
                     )
                 )
             probation_due = add_months(start, 3)
-            if probation_due <= window_end:
+            if probation_due <= window_end["probation_over"]:
                 items.append(
                     _make_item(
                         emp,
@@ -321,7 +363,7 @@ def build_notifications(
             label="Birthday",
             when=dob,
             today=today,
-            window_end=window_end,
+            window_end=window_end["birthday"],
             min_years=1,
             detail_for=lambda years: f"turning {years}",
         )
@@ -349,7 +391,7 @@ def build_notifications(
                 label="Yearly raise",
                 when=raise_base,
                 today=today,
-                window_end=window_end,
+                window_end=window_end["raise"],
                 min_years=1,
                 detail_for=lambda years, tail=raise_tail: _years_phrase(years, tail),
             )
@@ -361,7 +403,7 @@ def build_notifications(
             label="Milestone",
             when=start,
             today=today,
-            window_end=window_end,
+            window_end=window_end["milestone"],
             step=5,
             label_for=lambda years: f"{years} years at company",
         )
@@ -374,7 +416,7 @@ def build_notifications(
                 label="New TL Bracket",
                 when=promo,
                 today=today,
-                window_end=window_end,
+                window_end=window_end["milestone"],
                 step=5,
                 max_years=10,
                 detail_for=lambda years: f"{years} years as TL",
@@ -384,13 +426,23 @@ def build_notifications(
     return items
 
 
-def group_notifications(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def group_notifications(
+    items: list[dict[str, Any]],
+    windows: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
     """One entry per dashboard box, including boxes with no rows."""
+    chosen = windows or {}
     grouped: list[dict[str, Any]] = []
     for key, title, kinds in BOXES:
         rows = [item for item in items if item.get("kind") in kinds]
         rows.sort(key=_sort_key)
-        grouped.append({"key": key, "title": title, "rows": rows})
+        try:
+            days = int(chosen[key]) if key in chosen else DEFAULT_BOX_WINDOW_DAYS
+        except (TypeError, ValueError):
+            days = DEFAULT_BOX_WINDOW_DAYS
+        grouped.append(
+            {"key": key, "title": title, "rows": rows, "window_days": days}
+        )
     return grouped
 
 
@@ -415,3 +467,40 @@ def dismiss_reminder(conn, event_key: str, employee_id: int, kind: str, event_da
 
 def filter_dismissed(items: list[dict], dismissed: set[str]) -> list[dict]:
     return [i for i in items if i.get("event_key") not in dismissed]
+
+
+def clamp_window_days(days: int) -> int:
+    """Accept a whole number from 1 to 365. Reject anything else."""
+    if isinstance(days, bool) or not isinstance(days, int):
+        raise ValueError("window days must be a whole number from 1 to 365")
+    if days < MIN_WINDOW_DAYS or days > MAX_WINDOW_DAYS:
+        raise ValueError("window days must be a whole number from 1 to 365")
+    return days
+
+
+def list_reminder_windows(conn) -> dict[str, int]:
+    """Saved day windows for every box. Missing rows use the 30 day default."""
+    rows = conn.execute("SELECT box_key, window_days FROM reminder_windows").fetchall()
+    stored: dict[str, int] = {}
+    for row in rows:
+        try:
+            stored[row["box_key"]] = clamp_window_days(int(row["window_days"]))
+        except (TypeError, ValueError, KeyError):
+            continue
+    return {key: stored.get(key, DEFAULT_BOX_WINDOW_DAYS) for key, _, _ in BOXES}
+
+
+def save_reminder_window(conn, box_key: str, window_days: int) -> int:
+    """Store one box's look-ahead. Raises ValueError when the input is invalid."""
+    if box_key not in _BOX_KEYS:
+        raise ValueError("unknown reminder box")
+    days = clamp_window_days(window_days)
+    conn.execute(
+        """
+        INSERT INTO reminder_windows (box_key, window_days)
+        VALUES (?, ?)
+        ON CONFLICT(box_key) DO UPDATE SET window_days = excluded.window_days
+        """,
+        (box_key, days),
+    )
+    return days

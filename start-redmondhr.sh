@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # RedmondHR offline launcher (Linux / WSL)
 # Starts uvicorn in the background, opens the default browser, then keeps
-# this console in the foreground. Closing the browser stops the server
-# (pages send a heartbeat). This window then closes on its own.
+# this console in the foreground. Closing the browser tells the server the
+# page is gone. After a short pause the server stops and this window closes.
+# A refresh, another page, or a tab left in the background does not stop it.
 # Closing the window still stops the server too.
 #
 # Windows Desktop .lnk → wsl.exe -d <distro> --cd <project> -- bash ./start-redmondhr.sh
