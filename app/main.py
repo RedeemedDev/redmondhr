@@ -21,7 +21,13 @@ from app.config import (
 )
 from app.database import init_db, db_session
 from app.demo_data import load_demo_data
-from app.notifications import build_notifications, list_dismissed_keys, filter_dismissed, dismiss_reminder
+from app.notifications import (
+    build_notifications,
+    dismiss_reminder,
+    filter_dismissed,
+    group_notifications,
+    list_dismissed_keys,
+)
 from app.routers import employees, reports
 
 BASE = Path(__file__).resolve().parent
@@ -99,19 +105,21 @@ def _window_days(days: int) -> int:
 async def dashboard(request: Request, days: int = DEFAULT_WINDOW_DAYS):
     days = _window_days(days)
     employees = crud.list_employees()
-    items = build_notifications(employees, window_days=days)
+    histories = crud.list_wage_history_map([e["id"] for e in employees])
+    items = build_notifications(employees, window_days=days, histories=histories)
     with db_session() as conn:
         dismissed = list_dismissed_keys(conn)
     items = filter_dismissed(items, dismissed)
-    overdue = [i for i in items if i["status"] == "overdue"]
-    soon = [i for i in items if i["status"] != "overdue"]
+    overdue_count = sum(1 for i in items if i["status"] in ("overdue", "flag"))
+    soon_count = sum(1 for i in items if i["status"] in ("today", "upcoming"))
     return templates.TemplateResponse(
         "dashboard.html",
         {
             "request": request,
             "employee_count": len(employees),
-            "overdue": overdue,
-            "soon": soon,
+            "overdue_count": overdue_count,
+            "soon_count": soon_count,
+            "boxes": group_notifications(items),
             "window_days": days,
             "password_on": password_required(),
             "app_name": APP_NAME,

@@ -176,6 +176,8 @@ th, td {
 }
 th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.02em; }
 tr:hover td { background: var(--row-hover); }
+tr.is-urgent td { background: var(--overdue-bg); }
+tr.is-urgent:hover td { background: var(--overdue-bg); }
 
 .badge {
   display: inline-block;
