@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Employees — RedmondHR{% endblock %}
+{% block title %}Employees - RedmondHR{% endblock %}
 {% block content %}
 <div class="dl-row">
   <div>
@@ -67,7 +67,7 @@
           <a href="/employees/{{ e.id }}"><strong>{{ e.name }}</strong></a>
           {% if e.is_demo %}<span class="badge badge-demo">DEMO</span>{% endif %}
         </td>
-        <td>{{ e.date_of_hire or e.company_start_date or '—' }}</td>
+        <td>{{ display_date(e.date_of_hire or e.company_start_date) or 'Not recorded' }}</td>
         <td>{{ role_label(e.role) }}</td>
         <td>
           {% if e.specialty == 'millwright' and e.millwright_level %}
@@ -76,7 +76,7 @@
             {{ specialty_label(e.specialty, for_list=True) }}
           {% endif %}
         </td>
-        <td>{{ e.wage or '—' }}</td>
+        <td>{{ display_wage(e.wage) or 'Not recorded' }}</td>
         <td><a class="btn btn-sm btn-secondary" href="/employees/{{ e.id }}/edit">Edit</a></td>
       </tr>
     {% endfor %}

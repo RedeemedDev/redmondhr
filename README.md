@@ -13,10 +13,12 @@ RedmondHR helps a manager keep employee records, expiry reminders, roles/special
 ### Employee records (CRUD)
 - Name, date of birth, phone, address
 - Driver's license number + expiration
-- Health card number + expiration (Canadian PII — treat as sensitive)
+- Health card number + expiration (Canadian personal information, treat as sensitive)
 - Hire / start date (stored as both date_of_hire and company_start_date), wage, notes
-- Role (Mover Year 1–3 / Team Lead) + Specialty (None / AZ / Millwright) + Millwright level when applicable
-- Wage & promotion history (manual; Team Lead promotion checkbox on edit)
+- Phone, Ontario driver's licence, and health card format when you leave the field. A postal code in the address becomes A1A 1A1. Saving without JavaScript uses the same rules.
+- Hourly wage: a decimal is dollars (25.5 becomes $25.50). 1 or 2 digits are whole dollars (25 becomes $25.00). 3 or 4 digits use the last two as cents (2550 becomes $25.50, 875 becomes $8.75). 5 or more digits with no decimal stay as typed.
+- Role (Mover Year 1-3 / Team Lead) + Specialty (None / AZ / Millwright) + Millwright level when applicable
+- Wage and promotion history can be edited. Types are Starting Wage, Wage change, and Promoted to Team Lead. Add to history needs an effective date. The profile wage follows the latest history amount.
 - Uploads: past reviews and disciplinary documents (files on disk; metadata in SQLite)
 
 ### Notifications

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ employee.name }} — RedmondHR{% endblock %}
+{% block title %}{{ employee.name }} - RedmondHR{% endblock %}
 {% block content %}
 <div class="dl-row">
   <div>
@@ -22,27 +22,30 @@
 <div class="card">
   <h2>Profile</h2>
   <div class="form-grid">
-    <div class="kv"><dt>Date of birth</dt><dd>{{ employee.date_of_birth or '—' }}</dd></div>
-    <div class="kv"><dt>Phone</dt><dd>{{ employee.phone or '—' }}</dd></div>
-    <div class="kv"><dt>Wage</dt><dd>{{ employee.wage or '—' }}</dd></div>
-    <div class="kv full"><dt>Address</dt><dd>{{ employee.address or '—' }}</dd></div>
-    <div class="kv"><dt>Driver's license #</dt><dd>{{ employee.drivers_license_number or '—' }}</dd></div>
-    <div class="kv"><dt>DL expiration</dt><dd>{{ employee.drivers_license_expiry or '—' }}</dd></div>
-    <div class="kv sensitive"><dt>Health card # (sensitive)</dt><dd>{{ employee.health_card_number or '—' }}</dd></div>
-    <div class="kv sensitive"><dt>Health card expiration</dt><dd>{{ employee.health_card_expiry or '—' }}</dd></div>
-    <div class="kv"><dt>Hire / start date</dt><dd>{{ employee.date_of_hire or employee.company_start_date or '—' }} <span class="muted">(anniversaries, orientation, probation)</span></dd></div>
+    <div class="kv"><dt>Date of birth</dt><dd>{{ display_date(employee.date_of_birth) or 'Not recorded' }}</dd></div>
+    <div class="kv"><dt>Phone</dt><dd>{{ display_phone(employee.phone) or 'Not recorded' }}</dd></div>
+    <div class="kv"><dt>Wage</dt><dd>{{ display_wage(employee.wage) or 'Not recorded' }}</dd></div>
+    <div class="kv full"><dt>Address</dt><dd>{{ display_address(employee.address) or 'Not recorded' }}</dd></div>
+    <div class="kv"><dt>Driver's license #</dt><dd>{{ display_license(employee.drivers_license_number) or 'Not recorded' }}</dd></div>
+    <div class="kv"><dt>DL expiration</dt><dd>{{ display_date(employee.drivers_license_expiry) or 'Not recorded' }}</dd></div>
+    <div class="kv sensitive"><dt>Health card # (sensitive)</dt><dd>{{ display_health(employee.health_card_number) or 'Not recorded' }}</dd></div>
+    <div class="kv sensitive"><dt>Health card expiration</dt><dd>{{ display_date(employee.health_card_expiry) or 'Not recorded' }}</dd></div>
+    <div class="kv"><dt>Hire / start date</dt><dd>{{ display_date(employee.date_of_hire or employee.company_start_date) or 'Not recorded' }} <span class="muted">(anniversaries, orientation, probation)</span></dd></div>
     <div class="kv"><dt>Role</dt><dd>{{ role_label(employee.role) }}</dd></div>
     <div class="kv"><dt>Specialty</dt><dd>{{ specialty_label(employee.specialty) }}</dd></div>
     {% if employee.specialty == 'millwright' and employee.millwright_level %}
     <div class="kv"><dt>Millwright level</dt><dd>{{ millwright_level_label(employee.millwright_level) }}</dd></div>
     {% endif %}
-    <div class="kv full"><dt>Notes</dt><dd>{{ employee.notes or '—' }}</dd></div>
+    <div class="kv full"><dt>Notes</dt><dd>{{ employee.notes or 'Not recorded' }}</dd></div>
   </div>
 </div>
 
 <div class="card">
   <h2>Wage &amp; promotion history</h2>
-  <p class="hint">Wage changes and Team Lead promotions, newest first.</p>
+  <p class="hint">Wage changes and Team Lead promotions, newest first. The profile wage follows the latest entry that has an amount.</p>
+  {% if history_error %}
+  <div class="error">{{ history_error }}</div>
+  {% endif %}
   {% if wage_history %}
   <table>
     <thead>
@@ -51,21 +54,55 @@
         <th>Type</th>
         <th>Wage</th>
         <th>Note</th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
       {% for h in wage_history %}
       <tr>
-        <td>{{ h.effective_date }}</td>
+        <td>{{ display_date(h.effective_date) }}</td>
         <td>
           {% if h.event_type == 'promotion' %}
-            <span class="badge badge-today">Team Lead / promotion</span>
+            <span class="badge badge-today">Promoted to Team Lead</span>
           {% else %}
-            Wage change
+            {{ history_type_label(h.event_type) }}
           {% endif %}
         </td>
-        <td>{{ h.amount or '—' }}</td>
-        <td>{{ h.note or '—' }}</td>
+        <td>{{ display_wage(h.amount) or 'Not recorded' }}</td>
+        <td>{{ h.note or 'Not recorded' }}</td>
+        <td><button type="button" class="btn btn-sm btn-secondary" data-edit-toggle="{{ h.id }}">Edit</button></td>
+      </tr>
+      <tr id="history-edit-{{ h.id }}" class="history-edit" {% if history_open_id != h.id %}hidden{% endif %}>
+        <td colspan="5">
+          <form method="post" action="/employees/{{ employee.id }}/history/{{ h.id }}">
+            <div class="form-grid">
+              <div>
+                <label for="edit-type-{{ h.id }}">Type</label>
+                <select id="edit-type-{{ h.id }}" name="event_type">
+                  {% for value, label in history_type_choices %}
+                  <option value="{{ value }}" {% if h.event_type == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="edit-date-{{ h.id }}">Effective date</label>
+                <input type="date" id="edit-date-{{ h.id }}" name="effective_date" data-date-gate value="{{ display_date(h.effective_date) }}" required>
+              </div>
+              <div>
+                <label for="edit-amount-{{ h.id }}">Wage</label>
+                <input type="text" id="edit-amount-{{ h.id }}" name="amount" data-format="wage" value="{{ display_wage(h.amount) }}" placeholder="25.50 or 2550">
+              </div>
+              <div class="full">
+                <label for="edit-note-{{ h.id }}">Note</label>
+                <input type="text" id="edit-note-{{ h.id }}" name="note" value="{{ h.note or '' }}">
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-sm" type="submit" data-requires-date>Save entry</button>
+              <button class="btn btn-sm btn-secondary" type="button" data-edit-cancel="{{ h.id }}">Cancel</button>
+            </div>
+          </form>
+        </td>
       </tr>
       {% endfor %}
     </tbody>
@@ -80,31 +117,32 @@
       <div>
         <label for="event_type">Type</label>
         <select id="event_type" name="event_type">
-          <option value="wage">Wage change</option>
-          <option value="promotion">Promoted to Team Lead</option>
+          {% for value, label in history_type_choices %}
+          <option value="{{ value }}" {% if value == 'wage' %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
         </select>
       </div>
       <div>
         <label for="effective_date">Effective date</label>
-        <input type="date" id="effective_date" name="effective_date">
+        <input type="date" id="effective_date" name="effective_date" data-date-gate required>
       </div>
       <div>
         <label for="amount">Wage (optional for promotion)</label>
-        <input type="text" id="amount" name="amount" placeholder="e.g. $30/hr">
+        <input type="text" id="amount" name="amount" data-format="wage" placeholder="25.50 or 2550">
       </div>
       <div class="full">
         <label for="note">Note</label>
-        <input type="text" id="note" name="note" placeholder="Defaults to Promoted to Team Lead for promotions">
+        <input type="text" id="note" name="note" placeholder="Promotions default to Promoted to Team Lead">
       </div>
     </div>
     <div class="actions">
-      <button class="btn" type="submit">Add to history</button>
+      <button class="btn" type="submit" data-requires-date disabled>Add to history</button>
     </div>
   </form>
 </div>
 
 <div class="card">
-  <h2>Uploads — reviews &amp; disciplinary</h2>
+  <h2>Uploads: reviews and disciplinary</h2>
   <p class="hint">Files are stored under local <code>./data/uploads</code>. Large company docs can remain in cloud storage.</p>
 
   {% if documents %}
@@ -116,7 +154,7 @@
         <td>{{ d.doc_type }}</td>
         <td><a href="/documents/{{ d.id }}/download">{{ d.original_filename }}</a></td>
         <td>{{ d.uploaded_at }}</td>
-        <td>{{ d.notes or '—' }}</td>
+        <td>{{ d.notes or 'Not recorded' }}</td>
         <td>
           <form method="post" action="/documents/{{ d.id }}/delete" onsubmit="return confirm('Delete this file?');">
             <button class="btn btn-sm btn-danger" type="submit">Delete</button>
@@ -162,4 +200,5 @@
     <button class="btn btn-danger" type="submit">Delete employee</button>
   </form>
 </div>
+<script src="/static/format.js?v={{ asset_version('format.js') }}"></script>
 {% endblock %}
