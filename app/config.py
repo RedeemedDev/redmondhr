@@ -29,6 +29,33 @@ LOAD_DEMO_ON_FIRST_RUN = os.environ.get("REDMONDHR_LOAD_DEMO", "1").strip() not 
     "",
 )
 
+# Desktop launcher only. A dev `uvicorn --reload` run leaves this unset.
+EXIT_WHEN_IDLE = os.environ.get("REDMONDHR_EXIT_WHEN_IDLE", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
+
+def _float_setting(name: str, default: float, *, minimum: float) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    if value < minimum:
+        return default
+    return value
+
+
+# Seconds with no browser check-in before the launcher build exits.
+IDLE_TIMEOUT_SECONDS = _float_setting("REDMONDHR_IDLE_TIMEOUT", 15.0, minimum=1.0)
+# How long to wait for the first page after the process starts.
+IDLE_STARTUP_GRACE_SECONDS = _float_setting("REDMONDHR_IDLE_GRACE", 45.0, minimum=0.0)
+
 APP_NAME = "RedmondHR"
 COMPANY_NAME = "Redmond & Associates"
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Optional emergency stop for RedmondHR (uses pid file).
-# Normal UX: close the RedmondHR console window (start-redmondhr.sh EXIT trap).
+# Normal UX: close the browser. The server exits and start-redmondhr.sh then exits.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

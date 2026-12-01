@@ -1,10 +1,11 @@
 """RedmondHR — manager-only HR toolkit for Redmond & Associates."""
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -15,10 +16,14 @@ from app.config import (
     APP_NAME,
     COMPANY_NAME,
     DEFAULT_WINDOW_DAYS,
+    EXIT_WHEN_IDLE,
+    IDLE_STARTUP_GRACE_SECONDS,
+    IDLE_TIMEOUT_SECONDS,
     LOAD_DEMO_ON_FIRST_RUN,
     SECRET_KEY,
     ensure_data_dirs,
 )
+from app.idle import IdleWatchdog, request_process_shutdown, watch_until_idle
 from app.database import init_db, db_session
 from app.demo_data import load_demo_data
 from app.notifications import (
@@ -45,12 +50,41 @@ app.include_router(employees.router)
 app.include_router(reports.router)
 
 
+@app.middleware("http")
+async def note_browser_activity(request: Request, call_next):
+    """Any request from an open page counts as a check-in when idle shutdown is armed."""
+    watchdog = getattr(request.app.state, "idle_watchdog", None)
+    if watchdog is not None:
+        watchdog.touch()
+    return await call_next(request)
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     ensure_data_dirs()
     init_db()
     if LOAD_DEMO_ON_FIRST_RUN and crud.employee_count() == 0:
         load_demo_data()
+
+
+@app.on_event("startup")
+async def arm_idle_watchdog() -> None:
+    if not EXIT_WHEN_IDLE:
+        return
+    watchdog = IdleWatchdog(
+        timeout_seconds=IDLE_TIMEOUT_SECONDS,
+        startup_grace_seconds=IDLE_STARTUP_GRACE_SECONDS,
+    )
+    app.state.idle_watchdog = watchdog
+    app.state.idle_task = asyncio.create_task(
+        watch_until_idle(watchdog, request_process_shutdown)
+    )
+
+
+@app.api_route("/heartbeat", methods=["GET", "POST"])
+async def heartbeat():
+    """Lightweight check-in from every open page. Body is empty on purpose."""
+    return Response(status_code=204)
 
 
 @app.get("/health")

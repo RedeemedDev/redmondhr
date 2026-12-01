@@ -109,12 +109,15 @@ Other useful env vars:
 | `REDMONDHR_DATA_DIR` | `./data` | SQLite + uploads folder |
 | `REDMONDHR_WINDOW_DAYS` | `30` | Default notification window |
 | `REDMONDHR_LOAD_DEMO` | `1` | Load demo employees when DB is empty |
+| `REDMONDHR_EXIT_WHEN_IDLE` | off | Set by `start-redmondhr.sh` only. Shut down when no page has checked in |
+| `REDMONDHR_IDLE_TIMEOUT` | `15` | Seconds without a browser check-in before that shutdown |
+| `REDMONDHR_IDLE_GRACE` | `45` | Seconds to wait for the first page to open after launch |
 
 ---
 
 ## Offline / double-click start
 
-Once dependencies are installed in `.venv`, you can run RedmondHR **without internet**. Starting opens a small console window; **closing that window stops the server** (normal app lifecycle).
+Once dependencies are installed in `.venv`, you can run RedmondHR **without internet**. Starting opens a small console window and your browser. **Closing the browser stops RedmondHR**, and the console window then closes on its own. A normal `uvicorn --reload` run does not do this.
 
 ### Windows Desktop + WSL Ubuntu (Adam's setup)
 
@@ -168,7 +171,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "\\wsl.localhost\Ubuntu\home
 
 The installer also writes a **RedmondHR.bat** fallback on the Desktop (same `wsl.exe` command) in WSL mode.
 
-Then double-click **RedmondHR** on the Desktop (or Start Menu). A **console window stays open** (WindowStyle normal). `start-redmondhr.sh` opens the **Windows** default browser when it detects WSL, then waits in the foreground. **Close that console window to stop RedmondHR** (Ctrl+C also stops). No separate stop shortcut is required for normal use.
+Then double-click **RedmondHR** on the Desktop (or Start Menu). A **console window stays open** while the app runs (WindowStyle normal). `start-redmondhr.sh` opens the **Windows** default browser when it detects WSL, then waits in the foreground. **Closing the browser stops RedmondHR**, and that console window closes on its own. No separate stop shortcut is required for normal use.
 
 #### Native Windows project folder (non-WSL)
 
@@ -180,7 +183,7 @@ start-redmondhr.bat
 stop-redmondhr.bat
 ```
 
-Adam's primary path is **WSL** (close-console-to-quit). Native `start-redmondhr.bat` still:
+Adam's primary path is **WSL** (closing the browser quits the app, then the console). Native `start-redmondhr.bat` still:
 - Use `.venv` (exits with setup instructions if missing; prefers `pythonw` so the server has no console)
 - Start uvicorn in the **background** on `http://127.0.0.1:8000`
 - Open your default browser
@@ -191,7 +194,7 @@ Adam's primary path is **WSL** (close-console-to-quit). Native `start-redmondhr.
 
 #### Quit (normal)
 
-**Close the RedmondHR console window** (or press Ctrl+C in it). The launcher EXIT trap stops uvicorn via the pid file.
+**Close the browser.** Each open RedmondHR page checks in every few seconds. About 15 seconds after the last page stops checking in, the server shuts down and the launcher console closes with it. Refreshing a page, or moving between pages, does not stop it. A background tab still counts as open. Closing the console window still stops the server if you need to quit sooner.
 
 #### Emergency stop (optional)
 
@@ -218,17 +221,17 @@ pip install -r requirements.txt
 #### Start / quit / shortcut
 
 ```bash
-./start-redmondhr.sh              # console stays open; close it (or Ctrl+C) to quit
+./start-redmondhr.sh              # console stays open; closing the browser quits and the window closes
 ./install-desktop-shortcut.sh     # optional: ~/Desktop + app menu (Terminal=true)
 # emergency only:
 ./stop-redmondhr.sh
 ```
 
-The Linux installer writes a trusted-ish `.desktop` entry with absolute paths and `Terminal=true` so closing the terminal stops the server.
+The Linux installer writes a trusted-ish `.desktop` entry with absolute paths and `Terminal=true`. Closing the browser stops the server, and that terminal then closes.
 
 ### Dev / foreground (reload)
 
-For development with auto-reload, keep using the classic foreground command from **Install & run** above (`uvicorn … --reload`).
+For development with auto-reload, keep using the classic foreground command from **Install & run** above (`uvicorn … --reload`). That dev server stays up when you close the browser.
 
 ---
 

@@ -7,8 +7,8 @@ from starlette.responses import RedirectResponse
 
 from app.config import MANAGER_PASSWORD
 
-# Paths that never require auth (static + login itself)
-PUBLIC_PATHS = {"/login", "/static", "/health"}
+# Paths that never require auth (static + login itself + browser heartbeat)
+PUBLIC_PATHS = {"/login", "/static", "/health", "/heartbeat"}
 
 
 def password_required() -> bool:
@@ -32,7 +32,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if not password_required():
             return await call_next(request)
-        if path.startswith("/static") or path in ("/login", "/health"):
+        if path.startswith("/static") or path in ("/login", "/health", "/heartbeat"):
             return await call_next(request)
         if path == "/logout":
             return await call_next(request)
