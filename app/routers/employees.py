@@ -8,6 +8,15 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from app import crud
 from app.config import UPLOADS_DIR
+from app.formats import (
+    canonical_date,
+    display_wage,
+    normalize_address,
+    normalize_date,
+    normalize_drivers_license,
+    normalize_health_card,
+    normalize_phone,
+)
 from app.templating import make_templates
 
 router = APIRouter(tags=["employees"])
@@ -44,6 +53,14 @@ def _form_context(**extra):
         "role_label": crud.role_label,
         "specialty_label": crud.specialty_label,
         "millwright_level_label": crud.millwright_level_label,
+        "history_type_choices": crud.HISTORY_TYPE_CHOICES,
+        "history_type_label": crud.history_type_label,
+        "display_wage": display_wage,
+        "display_phone": normalize_phone,
+        "display_license": normalize_drivers_license,
+        "display_health": normalize_health_card,
+        "display_address": normalize_address,
+        "display_date": normalize_date,
     }
     ctx.update(extra)
     return ctx
@@ -139,12 +156,19 @@ async def employee_create(
     return RedirectResponse(f"/employees/{eid}", status_code=303)
 
 
-@router.get("/employees/{employee_id}", response_class=HTMLResponse)
-async def employee_detail(request: Request, employee_id: int):
+def _employee_detail_page(
+    request: Request,
+    employee_id: int,
+    *,
+    history_error: str = "",
+    history_open_id: int | None = None,
+    status_code: int = 200,
+):
     employee = crud.get_employee(employee_id)
     if not employee:
         return RedirectResponse("/employees", status_code=303)
     crud.ensure_wage_history_backfill(employee_id)
+    employee = crud.get_employee(employee_id)
     documents = crud.list_documents(employee_id)
     wage_history = crud.list_wage_history(employee_id)
     return templates.TemplateResponse(
@@ -155,8 +179,30 @@ async def employee_detail(request: Request, employee_id: int):
             documents=documents,
             doc_types=crud.DOC_TYPES,
             wage_history=wage_history,
+            history_error=history_error,
+            history_open_id=history_open_id,
         ),
+        status_code=status_code,
     )
+
+
+def _history_date_problem(effective_date: str, *, editing: bool) -> str:
+    raw = (effective_date or "").strip()
+    if not raw:
+        if editing:
+            return "Enter an effective date before saving this history entry."
+        return "Enter an effective date before adding to history."
+    if canonical_date(raw) is None:
+        return "That effective date could not be read. Use the date field."
+    return ""
+
+
+@router.get("/employees/{employee_id}", response_class=HTMLResponse)
+async def employee_detail(request: Request, employee_id: int):
+    employee = crud.get_employee(employee_id)
+    if not employee:
+        return RedirectResponse("/employees", status_code=303)
+    return _employee_detail_page(request, employee_id)
 
 
 @router.get("/employees/{employee_id}/edit", response_class=HTMLResponse)
@@ -170,7 +216,7 @@ async def employee_edit_form(request: Request, employee_id: int):
             request=request,
             employee=employee,
             action=f"/employees/{employee_id}/edit",
-            title=f"Edit — {employee['name']}",
+            title=f"Edit {employee['name']}",
         ),
     )
 
@@ -230,6 +276,7 @@ async def employee_update(
 
 @router.post("/employees/{employee_id}/history")
 async def employee_add_history(
+    request: Request,
     employee_id: int,
     event_type: str = Form("wage"),
     effective_date: str = Form(""),
@@ -238,25 +285,63 @@ async def employee_add_history(
 ):
     if not crud.get_employee(employee_id):
         return RedirectResponse("/employees", status_code=303)
-    if event_type not in ("wage", "promotion"):
+    problem = _history_date_problem(effective_date, editing=False)
+    if problem:
+        return _employee_detail_page(
+            request,
+            employee_id,
+            history_error=problem,
+            status_code=400,
+        )
+    if event_type not in crud.HISTORY_TYPES:
         event_type = "wage"
     if event_type == "promotion" and not (note or "").strip():
         note = "Promoted to Team Lead"
-    from datetime import date
-
-    effective = (effective_date or "").strip() or date.today().isoformat()
     crud.add_wage_history(
         employee_id,
         event_type,
-        effective,
+        canonical_date(effective_date) or "",
         amount=(amount or "").strip() or None,
         note=(note or "").strip() or None,
     )
-    if event_type == "wage" and (amount or "").strip():
-        emp = crud.get_employee(employee_id)
-        if emp:
-            emp["wage"] = (amount or "").strip()
-            crud.update_employee(employee_id, emp)
+    return RedirectResponse(f"/employees/{employee_id}", status_code=303)
+
+
+@router.post("/employees/{employee_id}/history/{history_id}")
+async def employee_update_history(
+    request: Request,
+    employee_id: int,
+    history_id: int,
+    event_type: str = Form("wage"),
+    effective_date: str = Form(""),
+    amount: str = Form(""),
+    note: str = Form(""),
+):
+    if not crud.get_employee(employee_id):
+        return RedirectResponse("/employees", status_code=303)
+    if not crud.get_wage_history_entry(employee_id, history_id):
+        return RedirectResponse(f"/employees/{employee_id}", status_code=303)
+    problem = _history_date_problem(effective_date, editing=True)
+    if problem:
+        return _employee_detail_page(
+            request,
+            employee_id,
+            history_error=problem,
+            history_open_id=history_id,
+            status_code=400,
+        )
+    if event_type not in crud.HISTORY_TYPES:
+        event_type = "wage"
+    saved = crud.update_wage_history(
+        employee_id,
+        history_id,
+        event_type,
+        canonical_date(effective_date) or "",
+        amount=(amount or "").strip() or None,
+        note=(note or "").strip() or None,
+    )
+    if not saved:
+        return RedirectResponse(f"/employees/{employee_id}", status_code=303)
     return RedirectResponse(f"/employees/{employee_id}", status_code=303)
 
 

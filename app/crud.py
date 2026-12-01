@@ -10,6 +10,15 @@ from typing import Any
 
 from app.config import UPLOADS_DIR, ensure_data_dirs
 from app.database import db_session, row_to_dict, rows_to_list
+from app.formats import (
+    canonical_date,
+    normalize_address,
+    normalize_date,
+    normalize_drivers_license,
+    normalize_health_card,
+    normalize_phone,
+    normalize_wage,
+)
 
 EMPLOYEE_FIELDS = [
     "name",
@@ -30,7 +39,13 @@ EMPLOYEE_FIELDS = [
 ]
 
 DOC_TYPES = ("review", "disciplinary", "other")
-HISTORY_TYPES = ("wage", "promotion")
+HISTORY_TYPE_CHOICES = [
+    ("starting_wage", "Starting Wage"),
+    ("wage", "Wage change"),
+    ("promotion", "Promoted to Team Lead"),
+]
+HISTORY_TYPES = tuple(value for value, _label in HISTORY_TYPE_CHOICES)
+HISTORY_TYPE_LABELS = dict(HISTORY_TYPE_CHOICES)
 
 # Locked role / specialty / millwright level model
 ROLE_CHOICES = [
@@ -111,9 +126,27 @@ def sync_hire_and_start_dates(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def history_type_label(value: str | None) -> str:
+    return HISTORY_TYPE_LABELS.get(value or "", value or "Wage change")
+
+
 def normalize_employee_fields(data: dict[str, Any]) -> dict[str, Any]:
-    """Validate/normalize role, specialty, millwright_level; sync hire/start dates."""
+    """Validate role fields, format phone/wage/cards, and sync hire/start dates."""
     out = sync_hire_and_start_dates(data)
+    out["phone"] = normalize_phone(out.get("phone"))
+    out["address"] = normalize_address(out.get("address"))
+    out["drivers_license_number"] = normalize_drivers_license(out.get("drivers_license_number"))
+    out["health_card_number"] = normalize_health_card(out.get("health_card_number"))
+    out["wage"] = normalize_wage(out.get("wage"))
+    for key in (
+        "date_of_birth",
+        "drivers_license_expiry",
+        "health_card_expiry",
+        "date_of_hire",
+        "company_start_date",
+    ):
+        if key in out:
+            out[key] = normalize_date(out.get(key))
     role = (out.get("role") or "").strip()
     if role and role not in VALID_ROLES:
         role = ""
@@ -253,6 +286,41 @@ def get_employee(employee_id: int) -> dict | None:
         return row_to_dict(row)
 
 
+def _clean_history_amount(amount: str | None) -> str | None:
+    text = normalize_wage(amount)
+    return text or None
+
+
+def _sync_profile_wage(conn, employee_id: int) -> None:
+    """Set the profile wage from the latest history row that has an amount.
+
+    Latest effective date wins. The same date uses the most recently added row.
+    No history rows, or rows with no amount, leave the profile wage unchanged.
+    """
+    rows = conn.execute(
+        """
+        SELECT amount FROM wage_history
+        WHERE employee_id = ?
+        ORDER BY effective_date DESC, created_at DESC, id DESC
+        """,
+        (employee_id,),
+    ).fetchall()
+    if not rows:
+        return
+    for row in rows:
+        amount = _clean_history_amount(row["amount"])
+        if amount:
+            conn.execute(
+                """
+                UPDATE employees
+                SET wage = ?, updated_at = datetime('now')
+                WHERE id = ?
+                """,
+                (amount, employee_id),
+            )
+            return
+
+
 def _add_history_row(
     conn,
     employee_id: int,
@@ -272,7 +340,7 @@ def _add_history_row(
             employee_id,
             effective_date,
             event_type,
-            amount or None,
+            _clean_history_amount(amount),
             note or None,
         ),
     )
@@ -287,6 +355,56 @@ def add_wage_history(
 ) -> None:
     with db_session() as conn:
         _add_history_row(conn, employee_id, event_type, effective_date, amount, note)
+        _sync_profile_wage(conn, employee_id)
+
+
+def get_wage_history_entry(employee_id: int, history_id: int) -> dict | None:
+    with db_session() as conn:
+        row = conn.execute(
+            """
+            SELECT * FROM wage_history
+            WHERE id = ? AND employee_id = ?
+            """,
+            (history_id, employee_id),
+        ).fetchone()
+        return row_to_dict(row)
+
+
+def update_wage_history(
+    employee_id: int,
+    history_id: int,
+    event_type: str,
+    effective_date: str,
+    amount: str | None = None,
+    note: str | None = None,
+) -> bool:
+    """Replace one history row. Returns False when that row is not this employee's."""
+    if event_type not in HISTORY_TYPES:
+        event_type = "wage"
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT id FROM wage_history WHERE id = ? AND employee_id = ?",
+            (history_id, employee_id),
+        ).fetchone()
+        if row is None:
+            return False
+        conn.execute(
+            """
+            UPDATE wage_history
+            SET event_type = ?, effective_date = ?, amount = ?, note = ?
+            WHERE id = ? AND employee_id = ?
+            """,
+            (
+                event_type,
+                effective_date,
+                _clean_history_amount(amount),
+                (note or "").strip() or None,
+                history_id,
+                employee_id,
+            ),
+        )
+        _sync_profile_wage(conn, employee_id)
+        return True
 
 
 def list_wage_history(employee_id: int) -> list[dict]:
@@ -346,7 +464,7 @@ def ensure_wage_history_backfill(employee_id: int) -> None:
         or (emp.get("date_of_hire") or "").strip()
         or date.today().isoformat()
     )
-    add_wage_history(employee_id, "wage", effective, amount=wage, note="Initial wage (backfill)")
+    add_wage_history(employee_id, "starting_wage", effective, amount=wage, note="Starting wage")
 
 
 def create_employee(data: dict[str, Any], is_demo: bool = False) -> int:
@@ -368,7 +486,8 @@ def create_employee(data: dict[str, Any], is_demo: bool = False) -> int:
                 or (data.get("date_of_hire") or "").strip()
                 or date.today().isoformat()
             )
-            _add_history_row(conn, eid, "wage", effective, amount=wage, note="Starting wage")
+            _add_history_row(conn, eid, "starting_wage", effective, amount=wage, note="Starting wage")
+            _sync_profile_wage(conn, eid)
         return eid
 
 
@@ -385,9 +504,10 @@ def update_employee(
         return False
 
     data = normalize_employee_fields(data)
-    old_wage = (existing.get("wage") or "").strip()
-    new_wage = (data.get("wage") or "").strip()
-    effective = (history_effective_date or "").strip() or date.today().isoformat()
+    old_wage = normalize_wage(existing.get("wage"))
+    new_wage = normalize_wage(data.get("wage"))
+    picked = canonical_date(history_effective_date)
+    effective = picked or date.today().isoformat()
 
     sets = ", ".join(f"{f} = ?" for f in EMPLOYEE_FIELDS)
     values = [data.get(f) or None for f in EMPLOYEE_FIELDS]
@@ -403,6 +523,7 @@ def update_employee(
         if cur.rowcount == 0:
             return False
 
+        history_changed = False
         if new_wage and new_wage != old_wage:
             _add_history_row(
                 conn,
@@ -412,11 +533,12 @@ def update_employee(
                 amount=new_wage,
                 note=(history_note or None),
             )
+            history_changed = True
 
         if promoted_to_team_lead:
             note = (history_note or "").strip() or "Promoted to Team Lead"
             if "team lead" not in note.lower():
-                note = f"Promoted to Team Lead — {note}" if note else "Promoted to Team Lead"
+                note = f"Promoted to Team Lead ({note})" if note else "Promoted to Team Lead"
             _add_history_row(
                 conn,
                 employee_id,
@@ -425,6 +547,10 @@ def update_employee(
                 amount=new_wage or old_wage or None,
                 note=note,
             )
+            history_changed = True
+
+        if history_changed:
+            _sync_profile_wage(conn, employee_id)
 
         return True
 

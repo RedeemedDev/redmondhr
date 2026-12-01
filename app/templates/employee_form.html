@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} — RedmondHR{% endblock %}
+{% block title %}{{ title }} - RedmondHR{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
-<p class="lead">Health card fields are sensitive Canadian PII — treat carefully.</p>
+<p class="lead">Health card fields are sensitive Canadian personal information. Treat them carefully.</p>
 
 <form class="card" method="post" action="{{ action }}">
   <div class="form-grid">
@@ -12,43 +12,45 @@
     </div>
     <div>
       <label for="date_of_birth">Date of birth</label>
-      <input type="date" id="date_of_birth" name="date_of_birth" value="{{ employee.date_of_birth if employee else '' }}">
+      <input type="date" id="date_of_birth" name="date_of_birth" value="{{ display_date(employee.date_of_birth) if employee else '' }}">
     </div>
     <div>
       <label for="phone">Phone</label>
-      <input type="text" id="phone" name="phone" inputmode="tel" autocomplete="tel" value="{{ employee.phone if employee else '' }}" placeholder="e.g. 613-555-0100">
+      <input type="text" id="phone" name="phone" inputmode="tel" autocomplete="tel" data-format="phone" value="{{ display_phone(employee.phone) if employee else '' }}" placeholder="(416) 555-1234">
     </div>
     <div>
       <label for="wage">Wage</label>
-      <input type="text" id="wage" name="wage" value="{{ employee.wage if employee else '' }}" placeholder="e.g. $28.50/hr">
+      <input type="text" id="wage" name="wage" data-format="wage" value="{{ display_wage(employee.wage) if employee else '' }}" placeholder="25.50 or 2550">
+      <p class="hint">Hourly. 25.50, 25, or 2550 all become $25.50 when you leave the field.</p>
     </div>
     <div class="full">
       <label for="address">Address</label>
-      <input type="text" id="address" name="address" value="{{ employee.address if employee else '' }}">
+      <input type="text" id="address" name="address" data-format="address" value="{{ display_address(employee.address) if employee else '' }}">
+      <p class="hint">A postal code such as k1a0b1 becomes K1A 0B1.</p>
     </div>
 
     <div>
       <label for="drivers_license_number">Driver's license number</label>
-      <input type="text" id="drivers_license_number" name="drivers_license_number" value="{{ employee.drivers_license_number if employee else '' }}">
+      <input type="text" id="drivers_license_number" name="drivers_license_number" data-format="licence" value="{{ display_license(employee.drivers_license_number) if employee else '' }}" placeholder="A1234-56789-01234">
     </div>
     <div>
       <label for="drivers_license_expiry">Driver's license expiration</label>
-      <input type="date" id="drivers_license_expiry" name="drivers_license_expiry" value="{{ employee.drivers_license_expiry if employee else '' }}">
+      <input type="date" id="drivers_license_expiry" name="drivers_license_expiry" value="{{ display_date(employee.drivers_license_expiry) if employee else '' }}">
     </div>
 
     <div class="sensitive">
       <label for="health_card_number">Health card number (sensitive)</label>
-      <input type="text" id="health_card_number" name="health_card_number" value="{{ employee.health_card_number if employee else '' }}">
-      <p class="hint">Canadian health card — store only if required for your process.</p>
+      <input type="text" id="health_card_number" name="health_card_number" data-format="health" value="{{ display_health(employee.health_card_number) if employee else '' }}" placeholder="1234-567-890-AB">
+      <p class="hint">Canadian health card. Store it only if your process requires it.</p>
     </div>
     <div class="sensitive">
       <label for="health_card_expiry">Health card expiration</label>
-      <input type="date" id="health_card_expiry" name="health_card_expiry" value="{{ employee.health_card_expiry if employee else '' }}">
+      <input type="date" id="health_card_expiry" name="health_card_expiry" value="{{ display_date(employee.health_card_expiry) if employee else '' }}">
     </div>
 
     <div>
       <label for="date_of_hire">Hire / start date</label>
-      <input type="date" id="date_of_hire" name="date_of_hire" value="{{ (employee.date_of_hire or employee.company_start_date) if employee else '' }}">
+      <input type="date" id="date_of_hire" name="date_of_hire" value="{{ display_date(employee.date_of_hire or employee.company_start_date) if employee else '' }}">
       <p class="hint">Anniversaries, follow-up orientation, and probation reminders all use this date.</p>
     </div>
 
@@ -72,7 +74,7 @@
     <div id="millwright-level-wrap">
       <label for="millwright_level">Millwright level</label>
       <select id="millwright_level" name="millwright_level">
-        <option value="">—</option>
+        <option value="">Not set</option>
         {% for value, label in millwright_level_choices %}
         <option value="{{ value }}" {% if employee and employee.millwright_level == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
@@ -117,6 +119,7 @@
   </div>
 </form>
 
+<script src="/static/format.js?v={{ asset_version('format.js') }}"></script>
 <script>
 (function () {
   var specialty = document.getElementById('specialty');
